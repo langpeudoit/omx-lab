@@ -54,6 +54,7 @@ T("det", () => (a.set({A: [["1","2"],["3","4"]]}), a.op("det"), a.finish(), a.va
 T("det≈0 안내", () => (a.set({A: [["1","2"],["2","4"]]}), a.op("det"), a.finish(), a.root.textContent.includes("역행렬이 없습니다")));
 T("칸 오류 표시", () => (a.set({A: [["1","foo(1)"],["3","4"]]}), a.op("det") === false && a.root.querySelector(".mx-cell.err") !== null && a.root.textContent.includes("A 1행 2열: ")));
 T("결과 → A", () => { a.set({A: [["2","1"],["0","4"]], B: [["3","0"],["1","5"]]}); a.op("mul"); a.finish(); a.root.querySelector("[data-act=toA]").click(); return a.get().A.cells.flat().join() === "7,5,4,20"; });
+T("지우기: A·B 빈 3×3, 결과·선택 지움", () => { let saved = null; const box = document.createElement("div"); document.body.appendChild(box); const c = OmxMatrix.mount(box, { onChange: () => { saved = c.get(); } }); c.set({A: [["1","2"],["3","4"]], B: [["5"],["6"]]}); c.op("mul"); c.finish(); c.root.querySelector("[data-act=clear]").click(); const g = c.get(); const ok = g.A.r === 3 && g.A.c === 3 && g.B.r === 3 && g.B.c === 3 && g.A.cells.flat().concat(g.B.cells.flat()).every((v) => v === "") && c.root.querySelector(".mx-result").textContent.trim() === "" && c.value() == null && saved && saved.A.r === 3; c.destroy(); box.remove(); return ok; });
 T("onChange 저장 모양", () => { let s; const c = mk({onChange: v => s = v}); c.set({A: [["1"]]}); return s && s.A.r === 1 && s.A.c === 1; });
 const filled = (x) => [...x.root.querySelectorAll(".mx-out")].some((o) => o.textContent.trim() !== "");
 const mul = (x) => (x.set({A: [["2","1"],["0","4"]], B: [["3","0"],["1","5"]]}), x.op("mul"), x.finish(), x.value() === 20 && filled(x));
@@ -201,5 +202,5 @@ AT("깨진 저장값에도 계산기 살아 있음", async () => {
   } finally { f.remove(); try { localStorage.removeItem("omx-lab-calc"); } catch (e) {} }
   return ok;
 });
-AT("전부 실행됨", async () => { await wait(2500); return total === 75; });
+AT("전부 실행됨", async () => { await wait(2500); return total === 76; });
 </script></body></html>

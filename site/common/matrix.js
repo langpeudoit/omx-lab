@@ -169,6 +169,7 @@
         '<button type="button" data-act="det">det A</button>' +
         '<button type="button" data-act="T">Aᵀ</button>' +
         '<button type="button" data-act="toA">결과 → A</button>' +
+        '<button type="button" data-act="clear" title="A·B 를 빈 3×3 으로">지우기</button>' +
       '</div>' +
       '<div class="mx-result" aria-live="polite"></div>' +
       '<svg class="mx-lines" aria-hidden="true"></svg>' +
@@ -441,6 +442,13 @@
       reset(); drawAll(); changed();
     }
 
+    function clear() {
+      st.A = { r: 3, c: 3, cells: blank(3, 3) };
+      st.B = { r: 3, c: 3, cells: blank(3, 3) };
+      fillKind = "";
+      reset(); drawAll(); changed();
+    }
+
     function resize(name, r, c) {
       const old = st[name], cells = blank(r, c);
       for (let i = 0; i < Math.min(r, old.r); i++) for (let j = 0; j < Math.min(c, old.c); j++) cells[i][j] = old.cells[i][j];
@@ -498,14 +506,15 @@
         st.A = toMat(res.M.map((r) => r.map((v) => (Math.abs(v) < 1e-9 ? "0" : String(+v.toPrecision(12))))));
         fillKind = "";
         reset(); drawAll(); changed();
-      } else if (act === "dofill") doFill(fillKind);
+      } else if (act === "clear") clear();
+      else if (act === "dofill") doFill(fillKind);
     });
 
     function destroy() { pause(); window.removeEventListener("resize", onResize); root.remove(); }
 
     drawAll(); drawCtl();
     return {
-      root, set, get, op, finish, reset, refresh, value, destroy, next, prev, play, pause, speed,
+      root, set, get, op, finish, reset, clear, refresh, value, destroy, next, prev, play, pause, speed,
       step: () => idx,
       onStep: (f) => { cbs.push(f); },
     };
