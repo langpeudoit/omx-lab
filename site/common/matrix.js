@@ -54,7 +54,7 @@
   };
 
   function checkSquare(A) {
-    if (A.some((r) => r.length !== A.length)) throw new Error("행렬식은 정사각 행렬만 계산할 수 있습니다");
+    if (A.some((r) => r.length !== A.length)) throw new Error("정사각 행렬만 행렬식을 구할 수 있습니다");
   }
 
   function minorOf(A, j) {
