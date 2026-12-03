@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>행렬 계산 검사 중…</title>
+<style>body{font:14px system-ui;margin:16px} td,th{border:1px solid #ccc;padding:3px 8px} .p{color:#15803d;font-weight:700} .f{color:#b91c1c;font-weight:700}</style></head>
+<body><h1 id="sum">행렬 계산 검사 중…</h1><table><tbody id="out"></tbody></table>
+<script src="../common/calc.js"></script>
+<script src="../common/matrix.js"></script>
+<script>
+let pass = 0, total = 0; const out = document.getElementById("out");
+const near = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b));
+const eq = (a, b) => a.length === b.length && a.every((r, i) => r.length === b[i].length && r.every((v, j) => near(v, b[i][j])));
+const throws = (fn, text) => { try { fn(); return false; } catch (e) { return e.message.includes(text); } };
+function T(name, fn) {
+  let ok, msg = "";
+  try { ok = fn() === true; } catch (e) { ok = false; msg = e.message; }
+  total++; if (ok) pass++;
+  out.insertAdjacentHTML("beforeend", `<tr><td>${name}</td><td>${msg}</td><td class="${ok ? "p" : "f"}">${ok ? "PASS" : "FAIL"}</td></tr>`);
+  document.title = document.getElementById("sum").textContent = (pass === total ? "PASS " : "FAIL ") + pass + "/" + total;
+}
+const M = (window.OmxMatrix || {}).math;
+T("OmxMatrix 있음", () => !!M);
+T("곱 2×2", () => eq(M.mul([[2,1],[0,4]], [[3,0],[1,5]]), [[7,5],[4,20]]));
+T("곱 4×4·4×1", () => eq(M.mul([[1,0,0,0.1],[0,1,0,0],[0,0,1,0.2],[0,0,0,1]], [[1],[2],[3],[1]]), [[1.1],[2],[3.2],[1]]));
+T("곱 단계 수·순서", () => { const s = M.mulSteps([[2,1],[0,4]], [[3,0],[1,5]]); return s.length === 4 && s[1].i === 0 && s[1].j === 1 && s[0].terms[0].p === 6 && s[0].sum === 7; });
+T("크기 안 맞음", () => throws(() => M.mul([[1,2,3]], [[1,2,3]]), "A 의 열 수(3)와 B 의 행 수(1)가 같아야 곱할 수 있습니다"));
+T("det 2×2", () => near(M.det([[1,2],[3,4]]), -2) && M.detSteps([[1,2],[3,4]]).ad === 4);
+T("det 3×3 값", () => near(M.det([[6,1,1],[4,-2,5],[2,8,7]]), -306));
+T("det 3×3 단계", () => { const p = M.detSteps([[6,1,1],[4,-2,5],[2,8,7]]); return p.kind === "3x3" && p.terms.map(t => t.sign).join() === "1,-1,1" && near(p.terms[0].minorDet, -54); });
+T("det 4×4 값만", () => M.detSteps([[1,0,0,0],[0,2,0,0],[0,0,3,0],[0,0,0,4]]).kind === "value" && near(M.det([[1,0,0,0],[0,2,0,0],[0,0,3,0],[0,0,0,4]]), 24));
+T("det 정사각 아님", () => throws(() => M.det([[1,2,3],[4,5,6]]), "정사각 행렬만"));
+T("전치", () => eq(M.transpose([[1,2,3],[4,5,6]]), [[1,4],[2,5],[3,6]]));
+T("Rz(90)·x축 = y축", () => eq(M.mul(M.parse("A", M.fill.rot("z","90",3), {deg:true}), [[1],[0],[0]]), [[0],[1],[0]]));
+T("Rz 칸 식 그대로", () => M.fill.rot("z","30",3)[0][1] === "-sin(30)");
+T("Ry(90)·x축 = -z축", () => eq(M.mul(M.parse("A", M.fill.rot("y","90",3), {deg:true}), [[1],[0],[0]]), [[0],[0],[-1]]));
+T("동차 4×4 회전+이동", () => { const R = M.parse("A", M.fill.rot("z","90",4), {deg:true}); R[0][3] = 0.1; return eq(M.mul(R, [[1],[0],[0],[1]]), [[0.1],[1],[0],[1]]); });
+T("이동 T", () => eq(M.parse("A", M.fill.trans("0.1","0","0.2"), {}), [[1,0,0,0.1],[0,1,0,0],[0,0,1,0.2],[0,0,0,1]]));
+T("빈 칸 = 0", () => eq(M.parse("A", [["", "2"],["3", " "]], {}), [[0,2],[3,0]]));
+T("칸 식 오류 위치", () => { try { M.parse("A", [["1","2","3"],["4","5","foo(1)"]], {}); return false; } catch (e) { return e.message.startsWith("A 2행 3열: ") && e.cell.join() === "1,2"; } });
+T("RAD 설정", () => near(M.parse("A", [["cos(pi)"]], {deg:false})[0][0], -1));
+T("fmt", () => M.fmt(0.28067) === "0.2807" && M.fmt(-0) === "0" && M.fmt(3e-12) === "0" && M.fmt(12345.6) === "12350");
+</script></body></html>
