@@ -122,7 +122,7 @@
 
   // ---------------------------------------------------------------- 화면 부품
   const MINUS = "−";
-  const show = (v) => math.fmt(v).replace("-", MINUS);
+  const show = (v) => math.fmt(v).replace(/-/g, MINUS);
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const blank = (r, c) => Array.from({ length: r }, () => Array(c).fill(""));
   const toMat = (m, dflt) => {
@@ -241,7 +241,7 @@
       for (let i = 0; i < r; i++) for (let j = 0; j < c; j++) {
         const on = pick && pick[0] === i && pick[1] === j;
         h += '<button type="button" class="mx-out" data-i="' + i + '" data-j="' + j + '"' +
-          (res ? ' aria-pressed="' + (on ? "true" : "false") + '"' : " disabled") + ">" +
+          (res ? ' aria-pressed="' + (on ? "true" : "false") + '" title="' + String(+M[i][j].toPrecision(10)) + '"' : " disabled") + ">" +
           (res || (cur && i * c + j <= idx) ? show(M[i][j]) : "") + "</button>";
       }
       box.innerHTML = h + "</div>";
@@ -255,6 +255,11 @@
       prep = null; res = null; sel = null; errMsg = ""; errAt = null; cur = null; idx = -1;
       root.querySelectorAll(".mx-cell.err").forEach((x) => x.classList.remove("err"));
       clearVis(); drawResult(); drawErr(); drawCtl();
+    }
+
+    function refresh() {
+      root.querySelectorAll(".mx-cell").forEach((inp) => hint(inp));
+      reset();
     }
 
     function fail(e) {
@@ -490,7 +495,7 @@
       if (act === "mul" || act === "det" || act === "T") op(act);
       else if (act === "toA") {
         if (!res || res.kind !== "mat") return;
-        st.A = toMat(res.M.map((r) => r.map((v) => String(+v.toPrecision(12)))));
+        st.A = toMat(res.M.map((r) => r.map((v) => (Math.abs(v) < 1e-9 ? "0" : String(+v.toPrecision(12))))));
         fillKind = "";
         reset(); drawAll(); changed();
       } else if (act === "dofill") doFill(fillKind);
@@ -500,7 +505,7 @@
 
     drawAll(); drawCtl();
     return {
-      root, set, get, op, finish, reset, value, destroy, next, prev, play, pause, speed,
+      root, set, get, op, finish, reset, refresh, value, destroy, next, prev, play, pause, speed,
       step: () => idx,
       onStep: (f) => { cbs.push(f); },
     };

@@ -30,6 +30,7 @@ T("det 2×2", () => near(M.det([[1,2],[3,4]]), -2) && M.detSteps([[1,2],[3,4]]).
 T("det 3×3 값", () => near(M.det([[6,1,1],[4,-2,5],[2,8,7]]), -306));
 T("det 3×3 단계", () => { const p = M.detSteps([[6,1,1],[4,-2,5],[2,8,7]]); return p.kind === "3x3" && p.terms.map(t => t.sign).join() === "1,-1,1" && near(p.terms[0].minorDet, -54); });
 T("det 4×4 값만", () => M.detSteps([[1,0,0,0],[0,2,0,0],[0,0,3,0],[0,0,0,4]]).kind === "value" && near(M.det([[1,0,0,0],[0,2,0,0],[0,0,3,0],[0,0,0,4]]), 24));
+T("det 4×4 비대각", () => near(M.det([[2,-1,0,3],[1,4,-2,0],[0,5,1,-1],[7,0,2,1]]), -263));
 T("det 정사각 아님", () => throws(() => M.det([[1,2,3],[4,5,6]]), "정사각 행렬만 행렬식을 구할 수 있습니다"));
 T("전치", () => eq(M.transpose([[1,2,3],[4,5,6]]), [[1,4],[2,5],[3,6]]));
 T("Rz(90)·x축 = y축", () => eq(M.mul(M.parse("A", M.fill.rot("z","90",3), {deg:true}), [[1],[0],[0]]), [[0],[1],[0]]));
@@ -156,6 +157,24 @@ document.addEventListener("DOMContentLoaded", () => {
     const nar = run(150), wide = run(700);
     return !nar.side && nar.n === 0 && wide.side && wide.n === 2;
   });
+  T("각도 단위 바꾸면 칸 아래 값도 갱신", () => {
+    const box = document.getElementById("calc"); OmxCalc.open(); OmxCalc.tab("mx");
+    if (box.querySelector(".mode").textContent !== "DEG") box.querySelector(".mode").click();
+    OmxCalc._mx.set({A: [["cos(30)","0"],["0","1"]]});
+    const h = () => box.querySelector('[data-m="A"] .mx-hint').textContent;
+    const a = h(); box.querySelector(".mode").click(); const b = h(); box.querySelector(".mode").click();
+    return a === "= 0.866" && b === "= 0.1543" && h() === "= 0.866";
+  });
+  T("결과 → A 에 e- 잔여값 없음, 결과 칸 title, 음수 부호 모두 −", () => {
+    const d = document.body.appendChild(document.createElement("div")); d.style.cssText = "position:absolute;left:0;top:2200px;width:700px";
+    const x = OmxMatrix.mount(d, {}); x.set({A: M.fill.rot("z","90",3), B: M.fill.rot("z","0",3)}); x.op("mul"); x.finish();
+    const outs = [...d.querySelectorAll(".mx-out")];
+    const titleOk = outs.every((o) => o.title !== "" && !isNaN(+o.title));
+    const dispMinus = d.textContent.includes("−") && !d.querySelector(".mx-result").textContent.includes("-");
+    d.querySelector('[data-act="toA"]').click();
+    const noE = [...d.querySelectorAll('[data-m="A"] .mx-cell')].every((c) => !c.value.includes("e-"));
+    x.destroy(); d.remove(); return titleOk && noE && dispMinus && M.fmt(-1.5e-7).includes("e-");
+  });
   T("행렬 칸에서 Esc 누르면 계산기 닫힘", () => {
     const box = document.getElementById("calc"); OmxCalc.open(); OmxCalc.tab("mx"); const c = box.querySelector(".mx-cell");
     c.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true})); const ok = box.hidden; OmxCalc.tab("num"); return ok;
@@ -182,5 +201,5 @@ AT("깨진 저장값에도 계산기 살아 있음", async () => {
   } finally { f.remove(); try { localStorage.removeItem("omx-lab-calc"); } catch (e) {} }
   return ok;
 });
-AT("전부 실행됨", async () => { await wait(2500); return total === 72; });
+AT("전부 실행됨", async () => { await wait(2500); return total === 75; });
 </script></body></html>

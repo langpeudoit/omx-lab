@@ -158,7 +158,7 @@
       const t = e.target.closest("[data-i]"); if (!t) return; const h = st.hist[+t.dataset.i];
       if (t.classList.contains("ex")) { x.value = h.ex; x.focus(); preview(); } else insert(h.rs);
     });
-    $q(".mode").addEventListener("click", () => { st.deg = !st.deg; save(); draw(); preview(); if (inst) inst.reset(); });
+    $q(".mode").addEventListener("click", () => { st.deg = !st.deg; save(); draw(); preview(); if (inst) inst.refresh(); });
     box.querySelector(".calc-tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) tab(b.dataset.tab); });
     $q(".clr").addEventListener("click", () => { st.hist = []; save(); draw(); });
     document.addEventListener("focusin", (e) => { if (e.target.matches && e.target.matches('input[type="number"]') && !box.contains(e.target)) lastInput = e.target; });
