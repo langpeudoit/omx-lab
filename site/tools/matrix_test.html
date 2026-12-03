@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><title>행렬 계산 검사 중…</title>
-<style>body{font:14px system-ui;margin:16px} td,th{border:1px solid #ccc;padding:3px 8px} .p{color:#15803d;font-weight:700} .f{color:#b91c1c;font-weight:700}</style></head>
+<style>body{font:14px system-ui;margin:16px} td,th{border:1px solid #ccc;padding:3px 8px} .p{color:#15803d;font-weight:700} .f{color:#b91c1c;font-weight:700}</style><link rel="stylesheet" href="../common/lab.css"></head>
 <body><h1 id="sum">행렬 계산 검사 중…</h1><table><tbody id="out"></tbody></table>
 <script src="../common/calc.js"></script>
 <script src="../common/matrix.js"></script>
@@ -112,5 +112,37 @@ AT("재생 중 set 하면 멈춤", async () => { const x = play3(); x.set({B: [[
 AT("재생 중 destroy 하면 멈춤", async () => {
   const x = play3(); let n = 0; x.onStep(() => n++); await wait(500); x.destroy(); const m = n; await wait(800); return m >= 1 && n === m;
 });
-AT("전부 실행됨", async () => { await wait(1500); return total === 58; });
+// ---- 떠 있는 계산기 탭 (계산기는 DOMContentLoaded 에서 build 되므로 그 뒤에 검사)
+pending++; setTitle("FAIL 대기 중");
+document.addEventListener("DOMContentLoaded", () => {
+  try { localStorage.removeItem("omx-lab-calc"); } catch (e) {}
+  T("탭 전환", () => { OmxCalc.open(); OmxCalc.tab("mx"); const box = document.getElementById("calc"); return box.classList.contains("mx-mode") && box.querySelector(".mx") !== null && box.querySelector(".keys").offsetParent === null; });
+  T("저장", () => JSON.parse(localStorage.getItem("omx-lab-calc")).tab === "mx");
+  T("오른쪽 끝에서 넓어져도 화면 안", () => { OmxCalc.tab("num"); const box = document.getElementById("calc"); box.style.left = (innerWidth - 350) + "px"; box.style.right = "auto"; OmxCalc.tab("mx"); const r = box.getBoundingClientRect(); return r.width > 600 && r.right <= innerWidth; });
+  T("답 넣기", () => {
+    const inp = document.body.appendChild(Object.assign(document.createElement("input"), {type: "number"})); inp.focus();
+    inp.dispatchEvent(new FocusEvent("focusin", {bubbles: true}));
+    const box = document.getElementById("calc"); OmxCalc.tab("mx"); OmxCalc._mx.set({A: [["1","2"],["3","4"]]}); OmxCalc._mx.op("det"); OmxCalc._mx.finish();
+    box.querySelector(".put").click(); const ok = inp.value === "-2"; inp.remove(); return ok;
+  });
+  T("값 없으면 먼저 계산하세요", () => {
+    const box = document.getElementById("calc"); OmxCalc._mx.reset(); const inp = document.body.appendChild(Object.assign(document.createElement("input"), {type: "number", value: "7"}));
+    inp.focus(); inp.dispatchEvent(new FocusEvent("focusin", {bubbles: true})); box.querySelector(".put").click();
+    const ok = inp.value === "7" && box.querySelector(".calc-foot .sp").textContent === "먼저 계산하세요"; inp.remove(); return ok;
+  });
+  T("DEG/RAD 바꾸면 행렬 부품 reset", () => {
+    const box = document.getElementById("calc"); OmxCalc._mx.set({A: [["1","2"],["3","4"]]}); OmxCalc._mx.op("det"); OmxCalc._mx.finish();
+    const had = OmxCalc._mx.value() === -2; box.querySelector(".mode").click(); const ok = had && OmxCalc._mx.value() === null; box.querySelector(".mode").click(); return ok;
+  });
+  T("Rz(30)·B 결과 2행 0.162…", () => {
+    const m = OmxCalc._mx; m.set({A: OmxMatrix.math.fill.rot("z", "30", 3), B: [["0.3241"],["0"],["0.1132"]]}); m.op("mul"); m.finish();
+    const outs = [...document.getElementById("calc").querySelectorAll(".mx-out")];
+    return outs.length === 3 && outs[1].textContent.trim().startsWith("0.162");
+  });
+  T("숫자 탭 그대로", () => (OmxCalc.tab("num"), document.getElementById("calc").querySelector(".keys").offsetParent !== null));
+  T("탭 상태가 aria 에 반영", () => { const t = document.querySelectorAll("#calc [role=tab]"); return t[0].getAttribute("aria-selected") === "true" && t[1].getAttribute("aria-selected") === "false"; });
+  try { localStorage.removeItem("omx-lab-calc"); } catch (e) {}
+  OmxCalc.close(); pending--; setTitle((pass === total && pending === 0 ? "PASS " : "FAIL ") + pass + "/" + total);
+});
+AT("전부 실행됨", async () => { await wait(1500); return total === 67; });
 </script></body></html>

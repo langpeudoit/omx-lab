@@ -1,10 +1,12 @@
 /* 피지컬AI 실험실 · 떠 있는 계산기 (window.OmxCalc)
  * 모든 페이지 오른쪽 아래 버튼 또는 \ 키. 적은 식과 결과가 테이프로 차례로 남고, 식을 누르면 다시 고친다.
  * 계산은 eval 없이 직접 해석: + − × ÷ ^ ² % ( ) π g(9.81) ans, sqrt/√ sin cos tan asin acos atan ln log abs, 곱셈 생략(2π, 2(3))
- * 기록 저장 키 omx-lab-calc = {hist:[{ex, rs}], deg, ans}
+ * 기록 저장 키 omx-lab-calc = {hist:[{ex, rs}], deg, ans, tab, mx}
+ * 머리줄 탭: 숫자 | 행렬. 행렬 부품은 같은 폴더 matrix.js (없으면 스스로 불러옴)
  */
 (function () {
   "use strict";
+  const SRC = document.currentScript && document.currentScript.src;  // 나중에는 null 이라 처음에 잡아 둠
   const KEY = "omx-lab-calc";
 
   function evaluate(src, opts) {
@@ -50,11 +52,11 @@
   const fmt = (v) => { const a = Math.abs(v); return a !== 0 && (a >= 1e9 || a < 1e-6) ? v.toExponential(6) : String(+v.toPrecision(10)); };
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  let api = { evaluate, open() {}, close() {} };
+  let api = { evaluate, open() {}, close() {}, tab() {} };
   window.OmxCalc = api;
 
   function build() {
-    let st = { hist: [], deg: true, ans: 0 };
+    let st = { hist: [], deg: true, ans: 0, tab: "num", mx: null };
     try { const v = JSON.parse(localStorage.getItem(KEY) || "null"); if (v) st = Object.assign(st, v); } catch (e) { /* 기본값 */ }
     const save = () => { try { st.hist = st.hist.slice(-50); localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* 무시 */ } };
 
@@ -66,7 +68,8 @@
     box.className = "calc"; box.id = "calc"; box.hidden = true; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "계산기");
     const K = (k, cls, label, title) => `<button type="button" data-k="${k}"${cls ? ` class="${cls}"` : ""}${title ? ` title="${title}"` : ""}>${label || k}</button>`;
     box.innerHTML = `
-      <div class="calc-head"><b>계산기</b>
+      <div class="calc-head"><div class="calc-tabs" role="tablist" aria-label="계산기 종류">
+          <button type="button" role="tab" data-tab="num">숫자</button><button type="button" role="tab" data-tab="mx">행렬</button></div>
         <button type="button" class="mode" title="삼각함수 각도 단위"></button>
         <button type="button" class="clr">기록 지우기</button>
         <button type="button" class="x" aria-label="닫기">✕</button></div>
@@ -80,12 +83,44 @@
         ${K("²", "fn", "x²")}${K("0", "kn")}${K(".", "kn")}${K("π", "fn")}${K("=", "eq")}
         ${K("g", "fn", "g", "중력가속도 9.81")}${K("ans", "fn", "ans", "직전 결과")}${K("^", "fn", "xʸ")}${K("tan(", "fn", "tan")}
       </div>
+      <div class="calc-mx" hidden></div>
       <div class="calc-foot"><span class="sp">g = 9.81 · 키보드로 입력, Enter = 계산</span>
         <button type="button" class="put" title="마지막으로 누른 입력칸에 결과 넣기">답 넣기 ↵</button></div>`;
     document.body.append(fab, box);
     const $q = (sel) => box.querySelector(sel);
     const x = $q("#calc-x"), tape = $q(".tape"), live = $q(".live");
-    let lastInput = null;
+    let lastInput = null, inst = null, loading = false;
+    const mxBox = $q(".calc-mx"), sp = $q(".calc-foot .sp"), spText = sp.textContent;
+    const mxMode = () => box.classList.contains("mx-mode");
+    let spTimer = null;
+    function note(m) {  // 행렬 탭에서는 입력줄이 없으니 아래 줄에 잠깐 알림
+      if (!mxMode()) return err(m);
+      sp.textContent = m; sp.classList.add("err"); clearTimeout(spTimer);
+      spTimer = setTimeout(() => { sp.textContent = spText; sp.classList.remove("err"); }, 3000);
+    }
+    function mountMx() {
+      if (inst || !window.OmxMatrix) return;
+      inst = OmxMatrix.mount(mxBox, { deg: () => st.deg, state: st.mx || undefined, onChange: () => { try { st.mx = inst.get(); } catch (e) { /* 무시 */ } save(); } });
+      api._mx = inst;
+    }
+    function loadMx() {
+      if (window.OmxMatrix) return mountMx();
+      if (loading || !SRC) return;
+      loading = true;
+      const sc = document.createElement("script"); sc.src = new URL("matrix.js", SRC).href;
+      sc.onload = mountMx; document.head.appendChild(sc);
+    }
+    function tab(name) {
+      name = name === "mx" ? "mx" : "num"; st.tab = name;
+      box.classList.toggle("mx-mode", name === "mx"); mxBox.hidden = name !== "mx";
+      box.querySelectorAll("[role=tab]").forEach((b) => { const on = b.dataset.tab === name; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
+      if (name === "mx") loadMx();
+      if (!box.hidden && !matchMedia("(max-width: 820px)").matches) {  // 넓어진 창이 화면 밖으로 나가면 당김
+        const r = box.getBoundingClientRect();
+        if (r.right > innerWidth) { box.style.left = Math.max(0, innerWidth - r.width - 12) + "px"; box.style.right = "auto"; }
+      }
+      save();
+    }
 
     function draw() {
       tape.innerHTML = st.hist.length
@@ -118,19 +153,22 @@
       const t = e.target.closest("[data-i]"); if (!t) return; const h = st.hist[+t.dataset.i];
       if (t.classList.contains("ex")) { x.value = h.ex; x.focus(); preview(); } else insert(h.rs);
     });
-    $q(".mode").addEventListener("click", () => { st.deg = !st.deg; save(); draw(); preview(); });
+    $q(".mode").addEventListener("click", () => { st.deg = !st.deg; save(); draw(); preview(); if (inst) inst.reset(); });
+    box.querySelector(".calc-tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) tab(b.dataset.tab); });
     $q(".clr").addEventListener("click", () => { st.hist = []; save(); draw(); });
     document.addEventListener("focusin", (e) => { if (e.target.matches && e.target.matches('input[type="number"]') && !box.contains(e.target)) lastInput = e.target; });
     $q(".put").addEventListener("click", () => {
-      const last = st.hist[st.hist.length - 1];
-      if (!last) return err("먼저 계산하세요");
-      if (!lastInput || !document.contains(lastInput)) return err("넣을 입력칸을 먼저 한 번 누르세요");
-      lastInput.value = last.rs; lastInput.dispatchEvent(new Event("input", { bubbles: true })); lastInput.dispatchEvent(new Event("change", { bubbles: true })); lastInput.focus();
+      let val;
+      if (mxMode()) { const v = inst ? inst.value() : null; val = v === null || v === undefined ? null : String(+v.toPrecision(10)); }
+      else { const last = st.hist[st.hist.length - 1]; val = last ? last.rs : null; }
+      if (val === null) return note("먼저 계산하세요");
+      if (!lastInput || !document.contains(lastInput)) return note("넣을 입력칸을 먼저 한 번 누르세요");
+      lastInput.value = val; lastInput.dispatchEvent(new Event("input", { bubbles: true })); lastInput.dispatchEvent(new Event("change", { bubbles: true })); lastInput.focus();
     });
 
     function toggle(open) {
       open = open ?? box.hidden; box.hidden = !open; fab.setAttribute("aria-expanded", String(open));
-      if (open) { draw(); x.focus(); } else fab.focus();
+      if (open) { draw(); if (mxMode()) { const c = mxBox.querySelector(".mx-cell"); if (c) c.focus(); } else x.focus(); } else fab.focus();
     }
     fab.addEventListener("click", () => toggle());
     $q(".x").addEventListener("click", () => toggle(false));
@@ -151,7 +189,8 @@
       const up = () => { head.removeEventListener("pointermove", mv); head.removeEventListener("pointerup", up); };
       head.addEventListener("pointermove", mv); head.addEventListener("pointerup", up);
     });
-    draw();
+    draw(); tab(st.tab);
+    api.tab = tab;
     api.open = () => toggle(true); api.close = () => toggle(false);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", build); else build();
