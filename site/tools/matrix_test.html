@@ -9,12 +9,15 @@ let pass = 0, total = 0; const out = document.getElementById("out");
 const near = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b));
 const eq = (a, b) => a.length === b.length && a.every((r, i) => r.length === b[i].length && r.every((v, j) => near(v, b[i][j])));
 const throws = (fn, text) => { try { fn(); return false; } catch (e) { return e.message.includes(text); } };
+const setTitle = (t) => { document.title = document.getElementById("sum").textContent = t; };
+window.onerror = (m) => { setTitle("FAIL 스크립트 오류: " + m); };
+window.addEventListener("unhandledrejection", (e) => { setTitle("FAIL 스크립트 오류: " + (e.reason && e.reason.message || e.reason)); });
 function T(name, fn) {
   let ok, msg = "";
   try { ok = fn() === true; } catch (e) { ok = false; msg = e.message; }
   total++; if (ok) pass++;
   out.insertAdjacentHTML("beforeend", `<tr><td>${name}</td><td>${msg}</td><td class="${ok ? "p" : "f"}">${ok ? "PASS" : "FAIL"}</td></tr>`);
-  document.title = document.getElementById("sum").textContent = (pass === total ? "PASS " : "FAIL ") + pass + "/" + total;
+  setTitle((pass === total ? "PASS " : "FAIL ") + pass + "/" + total);
 }
 const M = (window.OmxMatrix || {}).math;
 T("OmxMatrix 있음", () => !!M);
@@ -38,9 +41,9 @@ T("칸 식 오류 위치", () => { try { M.parse("A", [["1","2","3"],["4","5","f
 T("RAD 설정", () => near(M.parse("A", [["cos(pi)"]], {deg:false})[0][0], -1));
 T("fmt", () => M.fmt(0.28067) === "0.2807" && M.fmt(-0) === "0" && M.fmt(3e-12) === "0" && M.fmt(12345.6) === "12350");
 // ---- 화면 부품
-const host = document.createElement("div"); document.body.append(host);
-const a = OmxMatrix.mount(host), b = OmxMatrix.mount(document.body.appendChild(document.createElement("div")));
-a.set({A: [["2","1"],["0","4"]], B: [["3","0"],["1","5"]]});
+let a, b;
+const mk = (o) => OmxMatrix.mount(document.body.appendChild(document.createElement("div")), o);
+T("부품 만들기", () => { a = mk(); b = mk(); a.set({A: [["2","1"],["0","4"]], B: [["3","0"],["1","5"]]}); return true; });
 T("부품 두 개 따로", () => b.get().A.cells.flat().join() !== "2,1,0,4");
 T("곱 바로 결과", () => a.op("mul") && (a.finish(), a.root.querySelectorAll(".mx-out")[1].textContent.trim() === "5"));
 T("고른 값 기본 = 마지막 칸", () => a.value() === 20);
@@ -49,5 +52,14 @@ T("det", () => (a.set({A: [["1","2"],["3","4"]]}), a.op("det"), a.finish(), a.va
 T("det≈0 안내", () => (a.set({A: [["1","2"],["2","4"]]}), a.op("det"), a.finish(), a.root.textContent.includes("역행렬이 없습니다")));
 T("칸 오류 표시", () => (a.set({A: [["1","foo(1)"],["3","4"]]}), a.op("det") === false && a.root.querySelector(".mx-cell.err") !== null && a.root.textContent.includes("A 1행 2열: ")));
 T("결과 → A", () => { a.set({A: [["2","1"],["0","4"]], B: [["3","0"],["1","5"]]}); a.op("mul"); a.finish(); a.root.querySelector("[data-act=toA]").click(); return a.get().A.cells.flat().join() === "7,5,4,20"; });
-T("onChange 저장 모양", () => { let s; const c = OmxMatrix.mount(document.body.appendChild(document.createElement("div")), {onChange: v => s = v}); c.set({A: [["1"]]}); return s && s.A.r === 1 && s.A.c === 1; });
+T("onChange 저장 모양", () => { let s; const c = mk({onChange: v => s = v}); c.set({A: [["1"]]}); return s && s.A.r === 1 && s.A.c === 1; });
+const filled = (x) => [...x.root.querySelectorAll(".mx-out")].some((o) => o.textContent.trim() !== "");
+const mul = (x) => (x.set({A: [["2","1"],["0","4"]], B: [["3","0"],["1","5"]]}), x.op("mul"), x.finish(), x.value() === 20 && filled(x));
+T("칸 고치면 결과 지워짐", () => { const x = mk(); if (!mul(x)) return false; const inp = x.root.querySelector(".mx-cell"); inp.value = "9"; inp.dispatchEvent(new Event("input", {bubbles: true})); return x.value() === null && !filled(x); });
+T("크기 바꾸면 결과 지워짐", () => { const x = mk(); if (!mul(x)) return false; const sel = x.root.querySelector(".mx-size"); sel.value = "3x3"; sel.dispatchEvent(new Event("change", {bubbles: true})); return x.value() === null && !filled(x); });
+T("틀린 칸 하나만 표시", () => { const x = mk(); x.set({A: [["1","foo(1)"],["3","4"]], B: [["1","0"],["0","1"]]}); const r = x.op("mul"); return r === false && x.root.querySelectorAll(".mx-cell.err").length === 1 && x.value() === null && x.root.querySelector(".mx-result").textContent.trim() === ""; });
+T("고치고 다시 하면 오류 표시 사라짐", () => { const x = mk(); x.set({A: [["1","foo(1)"],["3","4"]], B: [["1","0"],["0","1"]]}); x.op("mul"); x.set({A: [["1","2"],["3","4"]]}); const r = x.op("mul"); x.finish(); return r === true && x.root.querySelectorAll(".mx-cell.err").length === 0 && x.value() === 4; });
+T("곱 크기 안 맞음 문구", () => { const x = mk(); x.set({A: [["1","2","3"]], B: [["1","2","3"]]}); return x.op("mul") === false && x.root.textContent.includes("A 의 열 수(3)와 B 의 행 수(1)가 같아야 곱할 수 있습니다"); });
+T("정사각 아님 det 문구", () => { const x = mk(); x.set({A: [["1","2","3"],["4","5","6"]]}); return x.op("det") === false && x.root.textContent.includes("정사각 행렬만 행렬식을 구할 수 있습니다"); });
+T("전부 실행됨", () => total === 36);
 </script></body></html>
