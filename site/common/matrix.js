@@ -149,10 +149,16 @@
     let errMsg = "";
     let errAt = null;  // {name, i, j}
     let fillKind = ""; // 열려 있는 채우기 입력 줄
+    let cur = null;    // 한 칸씩 보여 줄 계산 {kind:"mul"|"det2"|"det3", obj, steps, total}
+    let idx = -1;      // 현재 단계 (시작 전 -1)
+    let timer = null;  // 자동 재생
+    let spd = 1;       // 속도 배율
+    const cbs = [];
 
     const root = document.createElement("div");
     root.className = "mx" + (opts.large ? " mx-large" : "");
     root.innerHTML =
+      '<div class="mx-stage">' +
       '<div class="mx-io">' +
         '<section class="mx-mat" data-m="A"></section>' +
         '<div class="mx-times" aria-hidden="true">×</div>' +
@@ -165,8 +171,10 @@
         '<button type="button" data-act="toA">결과 → A</button>' +
       '</div>' +
       '<div class="mx-result" aria-live="polite"></div>' +
-      '<div class="mx-steps"></div>' +   /* Task 3: 식 두 줄 */
-      '<div class="mx-ctl"></div>' +     /* Task 3: 조작 줄 */
+      '<svg class="mx-lines" aria-hidden="true"></svg>' +
+      '</div>' +
+      '<div class="mx-steps"></div>' +
+      '<div class="mx-ctl"></div>' +
       '<div class="mx-err" role="alert"></div>';
     el.appendChild(root);
     const $ = (q) => root.querySelector(q);
@@ -229,11 +237,12 @@
       }
       const M = out.M, r = M.length, c = M[0].length;
       let h = '<div class="mx-lbl">결과</div><div class="mx-grid mx-rgrid" style="--mx-cols:' + c + '">';
-      const cur = res ? (sel || [r - 1, c - 1]) : null;
+      const pick = res ? (sel || [r - 1, c - 1]) : null;
       for (let i = 0; i < r; i++) for (let j = 0; j < c; j++) {
-        const on = cur && cur[0] === i && cur[1] === j;
+        const on = pick && pick[0] === i && pick[1] === j;
         h += '<button type="button" class="mx-out" data-i="' + i + '" data-j="' + j + '"' +
-          (res ? ' aria-pressed="' + (on ? "true" : "false") + '"' : " disabled") + ">" + (res ? show(M[i][j]) : "") + "</button>";
+          (res ? ' aria-pressed="' + (on ? "true" : "false") + '"' : " disabled") + ">" +
+          (res || (cur && i * c + j <= idx) ? show(M[i][j]) : "") + "</button>";
       }
       box.innerHTML = h + "</div>";
     }
@@ -242,16 +251,17 @@
     function drawAll() { drawMat("A"); drawMat("B"); drawResult(); drawErr(); }
 
     function reset() {
-      prep = null; res = null; sel = null; errMsg = ""; errAt = null;
+      pause();
+      prep = null; res = null; sel = null; errMsg = ""; errAt = null; cur = null; idx = -1;
       root.querySelectorAll(".mx-cell.err").forEach((x) => x.classList.remove("err"));
-      drawResult(); drawErr();
+      clearVis(); drawResult(); drawErr(); drawCtl();
     }
 
     function fail(e) {
       errMsg = e.message;
       errAt = e.cell ? { name: e.message.charAt(0), i: e.cell[0], j: e.cell[1] } : null;
-      prep = null; res = null; sel = null;
-      drawAll();
+      prep = null; res = null; sel = null; cur = null; idx = -1; pause();
+      drawAll(); clearVis(); drawCtl();
       return false;
     }
 
@@ -266,21 +276,148 @@
       try {
         if (kind === "mul") {
           const p = parseAB(["A", "B"]);
-          prep = { kind: "mat", M: math.mul(p.A, p.B), steps: math.mulSteps(p.A, p.B) };
+          const steps = math.mulSteps(p.A, p.B);
+          prep = { kind: "mat", M: math.mul(p.A, p.B), steps };
+          cur = { kind: "mul", obj: prep, steps, total: steps.length };
         } else if (kind === "det") {
           const A = parseAB(["A"]).A, v = math.det(A);
           prep = { kind: "det", v, steps: A.length === 2 || A.length === 3 ? math.detSteps(A) : null };
           if (!prep.steps) { res = prep; prep = null; }   // 1×1, 4×4 는 단계 없이 바로
+          else cur = { kind: A.length === 2 ? "det2" : "det3", obj: prep, steps: prep.steps, total: A.length === 2 ? 3 : 4 };
         } else if (kind === "T") {
           res = { kind: "mat", M: math.transpose(parseAB(["A"]).A) };
         } else return false;
       } catch (e) { return fail(e); }
-      drawResult();
+      drawResult(); drawCtl();
       return true;
     }
 
     function finish() {
-      if (prep) { res = prep; prep = null; sel = null; drawResult(); }
+      pause();
+      if (cur) go(cur.total - 1);
+      else if (prep) { res = prep; prep = null; sel = null; drawResult(); }
+    }
+
+    // ---------------------------------------------------------------- 한 칸씩
+    const par = (v) => (show(v).charAt(0) === MINUS ? "(" + show(v) + ")" : show(v));
+    const gcell = (name, i, j) => $('[data-m="' + name + '"] .mx-cell[data-i="' + i + '"][data-j="' + j + '"]');
+
+    function clearVis() {
+      root.querySelectorAll(".mx-hl, .mx-hl2, .mx-dim, .mx-now").forEach((x) => x.classList.remove("mx-hl", "mx-hl2", "mx-dim", "mx-now"));
+      $(".mx-lines").innerHTML = "";
+      $(".mx-steps").innerHTML = "";
+    }
+
+    // 칸의 위치: offsetLeft/Top 을 기준 상자(.mx-stage)까지 더한다 (CSS 확대에도 같은 값)
+    function box(el) {
+      const stage = $(".mx-stage");
+      let x = 0, y = 0, e = el;
+      while (e && e !== stage) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; }
+      return { x, y, w: el.offsetWidth, h: el.offsetHeight };
+    }
+
+    function line(a, b, cls, how) {
+      const p = box(a), q = box(b);
+      const pt = how === "edge"
+        ? [p.x + p.w, p.y + p.h / 2, q.x, q.y + q.h / 2]
+        : [p.x + p.w / 2, p.y + p.h / 2, q.x + q.w / 2, q.y + q.h / 2];
+      const L = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      ["x1", "y1", "x2", "y2"].forEach((k, n) => L.setAttribute(k, String(pt[n])));
+      L.setAttribute("class", cls);
+      $(".mx-lines").appendChild(L);
+    }
+
+    function describe() {
+      const k = idx;
+      if (cur.kind === "mul") {
+        const s = cur.steps[k], A = st.A;
+        for (let t = 0; t < A.c; t++) {
+          gcell("A", s.i, t).classList.add("mx-hl");
+          gcell("B", t, s.j).classList.add("mx-hl");
+          line(gcell("A", s.i, t), gcell("B", t, s.j), "l1", "edge");
+        }
+        const o = $('.mx-out[data-i="' + s.i + '"][data-j="' + s.j + '"]');
+        if (o) o.classList.add("mx-now");
+        return {
+          text1: s.terms.map((t) => par(t.a) + "×" + par(t.b)).join(" + "),
+          text2: "= " + s.terms.map((t) => par(t.p)).join(" + ") + " = " + show(s.sum),
+          note: s.terms.length > 1 ? "숫자는 유효숫자 4자리로 반올림해 보여 줍니다" : "",
+        };
+      }
+      if (cur.kind === "det2") {
+        const d = cur.steps, one = (c, a, b) => {
+          gcell("A", a[0], a[1]).classList.add(c); gcell("A", b[0], b[1]).classList.add(c);
+          line(gcell("A", a[0], a[1]), gcell("A", b[0], b[1]), c === "mx-hl" ? "l1" : "l2");
+        };
+        if (k === 0) { one("mx-hl", [0, 0], [1, 1]); return { text1: "a×d = " + par(d.a) + "×" + par(d.d), text2: "= " + show(d.ad) }; }
+        if (k === 1) { one("mx-hl2", [0, 1], [1, 0]); return { text1: "b×c = " + par(d.b) + "×" + par(d.c), text2: "= " + show(d.bc) }; }
+        one("mx-hl", [0, 0], [1, 1]); one("mx-hl2", [0, 1], [1, 0]);
+        return { text1: "a×d − b×c = " + par(d.ad) + " − " + par(d.bc), text2: "= " + show(d.ad) + " − " + par(d.bc) + " = " + show(d.value) };
+      }
+      const d = cur.steps;
+      if (k < 3) {
+        const t = d.terms[k], sg = t.sign < 0 ? MINUS : "+";
+        for (let c = 0; c < 3; c++) if (c !== k) gcell("A", 0, c).classList.add("mx-dim");
+        for (let r = 1; r < 3; r++) gcell("A", r, k).classList.add("mx-dim");
+        gcell("A", 0, k).classList.add("mx-hl");
+        const mn = "[" + t.minor.map((r) => "[" + r.map(show).join(", ") + "]").join(", ") + "]";
+        return {
+          text1: sg + " " + par(t.a) + " × det" + mn,
+          text2: "= " + sg + " " + par(t.a) + " × " + par(t.minorDet) + " = " + show(t.sign * t.a * t.minorDet),
+        };
+      }
+      const v = d.terms.map((t) => t.sign * t.a * t.minorDet);
+      return { text1: v.map(par).join(" + "), text2: "= " + show(d.value) };
+    }
+
+    function render() {
+      clearVis(); drawResult(); drawCtl();
+      if (!cur || idx < 0) return;
+      const r = describe();
+      $(".mx-steps").innerHTML = '<div class="mx-t1"></div><div class="mx-t2"></div><div class="mx-note"></div>';
+      $(".mx-t1").textContent = r.text1; $(".mx-t2").textContent = r.text2; $(".mx-note").textContent = r.note || "";
+      const info = { op: cur.kind === "mul" ? "mul" : "det", index: idx, total: cur.total, text1: r.text1, text2: r.text2 };
+      cbs.forEach((f) => f(info));
+    }
+
+    function go(n) {
+      idx = n; sel = null;
+      if (n >= cur.total - 1) { res = cur.obj; prep = null; } else { prep = cur.obj; res = null; }
+      render();
+    }
+
+    function next() { if (!cur || idx >= cur.total - 1) return false; go(idx + 1); return true; }
+    function prev() { if (!cur || idx < 0) return false; go(idx - 1); return true; }
+    function pause() { if (timer) { clearInterval(timer); timer = null; drawCtl(); } }
+    function arm() { timer = setInterval(() => { if (!next()) pause(); }, 1000 / spd); }
+    function play() {
+      if (!cur) return;
+      if (idx >= cur.total - 1) go(-1);
+      if (!timer) arm();
+      drawCtl();
+    }
+    function speed(k) {
+      k = Math.min(3, Math.max(0.25, +k || 1)); spd = k;
+      $(".mx-speed").value = String(k);
+      if (timer) { clearInterval(timer); arm(); }
+    }
+    function drawCtl() {
+      const ctl = $(".mx-ctl");
+      if (!ctl.firstChild) {
+        ctl.innerHTML =
+          '<button type="button" data-ctl="prev">◀ 한 칸</button>' +
+          '<button type="button" data-ctl="next">▶ 한 칸</button>' +
+          '<button type="button" data-ctl="play"></button>' +
+          '<button type="button" data-ctl="end">⏭ 바로 결과</button>' +
+          '<label class="mx-spd">속도 <input type="range" class="mx-speed" min="0.25" max="3" step="0.25" value="' + spd + '" aria-label="재생 속도"></label>';
+      }
+      const on = !!cur;
+      ctl.querySelector('[data-ctl="prev"]').disabled = !on || idx < 0;
+      ctl.querySelector('[data-ctl="next"]').disabled = !on || idx >= cur.total - 1;
+      ctl.querySelector('[data-ctl="end"]').disabled = !on || idx >= cur.total - 1;
+      const pb = ctl.querySelector('[data-ctl="play"]');
+      pb.disabled = !on; pb.textContent = timer ? "⏸" : "⏵ 자동";
+      ctl.hidden = !on;
     }
 
     function value() {
@@ -323,6 +460,9 @@
       hint(t);
       reset(); changed();
     });
+    root.addEventListener("input", (e) => { if (e.target.classList.contains("mx-speed")) speed(e.target.value); });
+    const onResize = () => { if (cur && idx >= 0) render(); };
+    window.addEventListener("resize", onResize);
     root.addEventListener("change", (e) => {
       const t = e.target;
       if (t.classList.contains("mx-size")) {
@@ -337,6 +477,13 @@
     root.addEventListener("click", (e) => {
       const o = e.target.closest(".mx-out");
       if (o) { if (res) { sel = [+o.dataset.i, +o.dataset.j]; drawResult(); } return; }
+      const ct = e.target.closest("[data-ctl]");
+      if (ct) {
+        const k = ct.dataset.ctl;
+        if (k === "prev") { pause(); prev(); } else if (k === "next") { pause(); next(); }
+        else if (k === "end") { pause(); finish(); } else if (k === "play") { timer ? pause() : play(); }
+        return;
+      }
       const b = e.target.closest("[data-act]");
       if (!b) return;
       const act = b.dataset.act;
@@ -349,10 +496,14 @@
       } else if (act === "dofill") doFill(fillKind);
     });
 
-    function destroy() { root.remove(); }
+    function destroy() { pause(); window.removeEventListener("resize", onResize); root.remove(); }
 
-    drawAll();
-    return { root, set, get, op, finish, reset, value, destroy };
+    drawAll(); drawCtl();
+    return {
+      root, set, get, op, finish, reset, value, destroy, next, prev, play, pause, speed,
+      step: () => idx,
+      onStep: (f) => { cbs.push(f); },
+    };
   }
 
   window.OmxMatrix = { math, mount };

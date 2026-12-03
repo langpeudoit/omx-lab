@@ -475,3 +475,22 @@ header.top h1 .n { color: var(--muted); font-weight: 700; margin-right: 8px; }
 kbd { font: 600 0.8em var(--font-mono); padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; background: var(--soft); }
 .sliders .row { flex-wrap: nowrap; }
 .sliders .val { min-width: 3.6em; text-align: right; }
+
+/* 행렬 계산기: 한 칸씩 */
+.mx-stage { position: relative; display: flex; flex-direction: column; gap: 10px; }
+.mx-lines { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.mx-lines line { stroke-width: 2; stroke-linecap: round; }
+.mx-lines line.l1 { stroke: var(--accent); }
+.mx-lines line.l2 { stroke: var(--gravity); }
+.mx-cell.mx-hl, .mx-out.mx-now { background: var(--accent-soft); border-color: var(--accent); }
+.mx-cell.mx-hl2 { background: color-mix(in srgb, var(--gravity) 16%, transparent); border-color: var(--gravity); }
+.mx-dim { opacity: 0.35; }
+.mx-steps:empty { display: none; }
+.mx-t1, .mx-t2 { font-family: var(--font-mono); color: var(--ink); overflow-wrap: anywhere; }
+.mx-t2 { font-weight: 700; }
+.mx-note { color: var(--muted); font-size: var(--fs-xs); }
+.mx-note:empty { display: none; }
+.mx-ctl { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.mx-ctl[hidden] { display: none; }
+.mx-ctl button:disabled { opacity: 0.45; cursor: default; }
+.mx-spd { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: var(--fs-xs); }

@@ -61,5 +61,22 @@ T("틀린 칸 하나만 표시", () => { const x = mk(); x.set({A: [["1","foo(1)
 T("고치고 다시 하면 오류 표시 사라짐", () => { const x = mk(); x.set({A: [["1","foo(1)"],["3","4"]], B: [["1","0"],["0","1"]]}); x.op("mul"); x.set({A: [["1","2"],["3","4"]]}); const r = x.op("mul"); x.finish(); return r === true && x.root.querySelectorAll(".mx-cell.err").length === 0 && x.value() === 4; });
 T("곱 크기 안 맞음 문구", () => { const x = mk(); x.set({A: [["1","2","3"]], B: [["1","2","3"]]}); return x.op("mul") === false && x.root.textContent.includes("A 의 열 수(3)와 B 의 행 수(1)가 같아야 곱할 수 있습니다"); });
 T("정사각 아님 det 문구", () => { const x = mk(); x.set({A: [["1","2","3"],["4","5","6"]]}); return x.op("det") === false && x.root.textContent.includes("정사각 행렬만 행렬식을 구할 수 있습니다"); });
-T("전부 실행됨", () => total === 36);
+// ---- 한 칸씩 애니메이션
+const c = OmxMatrix.mount(document.body.appendChild(document.createElement("div")));
+const seen = []; c.onStep(s => seen.push(s));
+c.set({A: [["2","1"],["0","4"]], B: [["3","0"],["1","5"]]}); c.op("mul");
+T("시작 전 단계 -1", () => c.step() === -1);
+T("한 칸", () => c.next() && seen.at(-1).text1 === "2×3 + 1×1" && seen.at(-1).text2 === "= 6 + 1 = 7" && seen.at(-1).total === 4);
+T("채운 칸만 숫자", () => [...c.root.querySelectorAll(".mx-out")].map(x => x.textContent.trim()).join() === "7,,,");
+T("강조 행·열", () => c.root.querySelectorAll(".mx-hl").length === 4);
+T("선 2개", () => c.root.querySelectorAll(".mx-lines line").length === 2);
+T("뒤로", () => (c.next(), c.prev(), c.step() === 0));
+T("끝에서 next false", () => { c.finish(); return c.next() === false; });
+T("음수 괄호", () => { c.set({A: [["-0.5","1"]], B: [["2"],["3"]]}); c.op("mul"); c.next(); return seen.at(-1).text1 === "(−0.5)×2 + 1×3"; });
+T("입력 바꾸면 처음으로", () => { c.op("mul"); c.next(); c.set({B: [["4"],["3"]]}); return c.step() === -1 && c.root.querySelectorAll(".mx-hl").length === 0; });
+T("det 2×2 세 단계", () => { c.set({A: [["1","2"],["3","4"]]}); c.op("det"); c.next(); c.next(); c.next(); return seen.at(-1).text2.endsWith("= −2") && c.next() === false; });
+T("det 3×3 부호", () => { c.set({A: [["6","1","1"],["4","-2","5"],["2","8","7"]]}); c.op("det"); c.next(); return seen.at(-1).text1.startsWith("+ 6 × det") && seen.at(-1).text2 === "= + 6 × (−54) = −324"; });
+T("줌해도 선 좌표 같음", () => { c.set({A: [["2","1"],["0","4"]], B: [["3","0"],["1","5"]]}); c.op("mul"); c.next(); const x1 = c.root.querySelector(".mx-lines line").getAttribute("x1"); c.root.style.transform = "scale(2)"; c.prev(); c.next(); const x2 = c.root.querySelector(".mx-lines line").getAttribute("x1"); c.root.style.transform = ""; return x1 === x2; });
+T("자동 재생 속도", () => { c.speed(3); return c.root.querySelector(".mx-speed").value === "3"; });
+T("전부 실행됨", () => total === 49);
 </script></body></html>
