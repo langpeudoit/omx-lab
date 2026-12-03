@@ -139,6 +139,7 @@
 
     function draw() {
       svg.innerHTML = "";
+      svg.style.display = spec ? "" : "none";  // 그릴 게 없으면 빈 상자 대신 안내 문구만
       svg.appendChild(el2("defs", {})).innerHTML = '<marker id="mx3-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>';
       if (!spec) return;
       const S = scale(), O = [0, 0, 0];

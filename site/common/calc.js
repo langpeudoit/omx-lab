@@ -86,7 +86,11 @@
       <div class="calc-mx" hidden></div>
       <div class="calc-foot"><span class="sp">g = 9.81 · 키보드로 입력, Enter = 계산</span>
         <button type="button" class="put" title="마지막으로 누른 입력칸에 결과 넣기">답 넣기 ↵</button></div>`;
-    document.body.append(fab, box);
+    const side = document.createElement("section");  // 넓은 화면: 행렬 3D 보기 = 계산기 왼쪽에서 밀려 나오는 서랍
+    side.className = "calc-3d mx"; side.hidden = true; side.setAttribute("aria-label", "행렬 3D 보기");
+    side.innerHTML = '<button type="button" class="calc-3d-tab" title="3D 보기 열기·닫기" aria-expanded="false">3D</button><div class="calc-3d-in"></div>';
+    side.querySelector(".calc-3d-tab").addEventListener("click", () => { if (inst) inst.set3d(!inst.open3d()); });
+    document.body.append(fab, box, side);
     const $q = (sel) => box.querySelector(sel);
     const x = $q("#calc-x"), tape = $q(".tape"), live = $q(".live");
     let lastInput = null, inst = null, loading = false;
@@ -100,11 +104,35 @@
     }
     function mountMx() {
       if (inst || !window.OmxMatrix) return;
-      const mk = (state) => OmxMatrix.mount(mxBox, { deg: () => st.deg, state, onChange: () => { try { st.mx = inst.get(); } catch (e) { /* 무시 */ } save(); } });
+      const mk = (state) => OmxMatrix.mount(mxBox, { deg: () => st.deg, state, on3d: () => place3d(), onChange: () => { try { st.mx = inst.get(); } catch (e) { /* 무시 */ } save(); } });
       try { inst = mk(st.mx || undefined); }
       catch (e) { st.mx = null; mxBox.innerHTML = ""; try { inst = mk(undefined); } catch (e2) { mxBox.textContent = "행렬 계산기를 불러오지 못했습니다"; return; } }  // 저장값이 깨져도 계산기는 살림
       api._mx = inst;
+      place3d();
     }
+    // 3D 보기 자리: 넓은 화면이고 계산기 왼쪽에 자리가 있으면 창 밖 왼쪽, 아니면 계산기 안 (결과 옆·아래)
+    const SIDE_W = 400;
+    function place3d() {
+      const w = inst && inst.panel3d; if (!w) { side.hidden = true; return; }
+      const r = box.getBoundingClientRect();
+      const out = !box.hidden && mxMode() && !matchMedia("(max-width: 820px)").matches && r.left >= SIDE_W + 8;
+      if (out) {
+        const inner = side.querySelector(".calc-3d-in");
+        if (w.parentNode !== inner) inner.appendChild(w);
+        side.hidden = false;
+        side.style.left = (r.left - SIDE_W + 14) + "px";   // 계산기 둥근 모서리 뒤로 살짝 겹침
+        side.style.top = r.top + "px"; side.style.height = r.height + "px";
+        const open = inst.open3d();
+        side.classList.toggle("open", open);
+        side.querySelector(".calc-3d-tab").setAttribute("aria-expanded", String(open));
+        side.querySelector(".calc-3d-tab").textContent = open ? "3D ▸" : "◂ 3D";
+      } else {
+        if (w.parentNode !== inst.slot3d) inst.slot3d.appendChild(w);
+        side.hidden = true;
+      }
+    }
+    addEventListener("resize", place3d);
+    if (window.ResizeObserver) new ResizeObserver(place3d).observe(box);
     function loadMx() {
       if (window.OmxMatrix) return mountMx();
       if (loading || !SRC) return;
@@ -118,6 +146,7 @@
       box.classList.toggle("mx-mode", name === "mx"); mxBox.hidden = name !== "mx";
       box.querySelectorAll("[role=tab]").forEach((b) => { const on = b.dataset.tab === name; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
       if (name === "mx") loadMx();
+      place3d();
       if (!box.hidden && !matchMedia("(max-width: 820px)").matches) {  // 넓어진 창이 화면 밖으로 나가면 당김
         const r = box.getBoundingClientRect();
         if (r.right > innerWidth) { box.style.left = Math.max(0, innerWidth - r.width - 12) + "px"; box.style.right = "auto"; }
@@ -171,7 +200,7 @@
     });
 
     function toggle(open) {
-      open = open ?? box.hidden; box.hidden = !open; fab.setAttribute("aria-expanded", String(open));
+      open = open ?? box.hidden; box.hidden = !open; fab.setAttribute("aria-expanded", String(open)); place3d();
       if (open) { draw(); if (mxMode()) { const c = mxBox.querySelector(".mx-cell"); if (c) c.focus(); } else x.focus(); } else fab.focus();
     }
     fab.addEventListener("click", () => toggle());
@@ -189,6 +218,7 @@
       const mv = (ev) => {
         box.style.left = Math.min(innerWidth - 60, Math.max(0, ev.clientX - dx)) + "px"; box.style.top = Math.min(innerHeight - 40, Math.max(0, ev.clientY - dy)) + "px";
         box.style.right = "auto"; box.style.bottom = "auto";
+        place3d();
       };
       const up = () => { head.removeEventListener("pointermove", mv); head.removeEventListener("pointerup", up); };
       head.addEventListener("pointermove", mv); head.addEventListener("pointerup", up);

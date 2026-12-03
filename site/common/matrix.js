@@ -190,6 +190,17 @@
       '</div>';
     el.appendChild(root);
     const $ = (q) => root.querySelector(q);
+    // 3D 보기 칸: 계산기가 넓은 화면에서 창 밖(왼쪽)으로 옮길 수 있으므로 root 가 아니라 이 칸에 직접 붙인다
+    const w3 = root.querySelector(".mx-3d"), slot3 = root.querySelector(".mx-low");
+    if (w3) w3.addEventListener("click", (e) => {
+      const v = e.target.closest("[data-v3]"); if (!v) return;
+      if (v.dataset.v3 === "toggle") set3d(!v3open);
+      else if (v3) v3.replay();
+    });
+    function set3d(open) {
+      v3open = !!open; draw3dHead(); if (v3open) update3d(true); changed();
+      if (opts.on3d) opts.on3d(v3open);
+    }
 
     const changed = () => { if (opts.onChange) opts.onChange(get()); };
 
@@ -300,17 +311,17 @@
       };
     }
     function draw3dHead() {
-      const w = $(".mx-3d"); if (!w) return;
+      const w = w3; if (!w) return;
       const t = w.querySelector('[data-v3="toggle"]');
       t.textContent = v3open ? "닫기" : "열기"; t.setAttribute("aria-expanded", String(v3open));
       w.querySelector(".mx-3d-body").hidden = !v3open;
       w.querySelector('[data-v3="replay"]').hidden = !v3open;
     }
     function update3d(now) {
-      if (!$(".mx-3d") || !v3open) return;
+      if (!w3 || !v3open) return;
       clearTimeout(v3timer);
       const run = () => {
-        if (!v3) v3 = window.OmxMatrix3D.view($(".mx-3d-body"));
+        if (!v3) v3 = window.OmxMatrix3D.view(w3.querySelector(".mx-3d-body"));
         v3.show(spec3d());
       };
       if (now) run(); else v3timer = setTimeout(run, 180);  // 입력 중에는 잠깐 기다렸다가
@@ -567,12 +578,6 @@
         else if (k === "end") { pause(); finish(); } else if (k === "play") { timer ? pause() : play(); }
         return;
       }
-      const v = e.target.closest("[data-v3]");
-      if (v) {
-        if (v.dataset.v3 === "toggle") { v3open = !v3open; draw3dHead(); if (v3open) update3d(true); changed(); }
-        else if (v3) v3.replay();
-        return;
-      }
       const b = e.target.closest("[data-act]");
       if (!b) return;
       const act = b.dataset.act;
@@ -586,13 +591,15 @@
       else if (act === "dofill") { const name = b.closest(".mx-mat").dataset.m; doFill(name, fillKind[name]); }
     });
 
-    function destroy() { pause(); clearTimeout(v3timer); if (v3) v3.destroy(); window.removeEventListener("resize", onResize); root.remove(); }
+    function destroy() { pause(); clearTimeout(v3timer); if (v3) v3.destroy(); if (w3) w3.remove(); window.removeEventListener("resize", onResize); root.remove(); }
 
     draw3dHead(); drawAll(); drawCtl();
     return {
       root, set, get, op, finish, reset, clear, refresh, value, destroy, next, prev, play, pause, speed,
       step: () => idx,
       view3d: () => (v3 ? v3.state() : null),
+      panel3d: w3, slot3d: slot3,   // 계산기가 3D 칸을 창 옆 서랍으로 옮기거나 되돌릴 때
+      open3d: () => v3open, set3d,
       onStep: (f) => { cbs.push(f); },
     };
   }
