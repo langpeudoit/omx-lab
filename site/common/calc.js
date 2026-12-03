@@ -108,7 +108,7 @@
       try { inst = mk(st.mx || undefined); }
       catch (e) { st.mx = null; mxBox.innerHTML = ""; try { inst = mk(undefined); } catch (e2) { mxBox.textContent = "행렬 계산기를 불러오지 못했습니다"; return; } }  // 저장값이 깨져도 계산기는 살림
       api._mx = inst;
-      place3d();
+      show3d();
     }
     // 3D 보기 자리: 넓은 화면이고 계산기 왼쪽에 자리가 있으면 창 밖 왼쪽, 아니면 계산기 안 (결과 옆·아래)
     const SIDE_W = 400;
@@ -131,6 +131,9 @@
         side.hidden = true;
       }
     }
+    function show3d() {  // 행렬 탭을 열 때마다 3D 보기는 기본으로 보임 (전에 닫았어도)
+      if (inst && mxMode() && !box.hidden && !inst.open3d()) inst.set3d(true); else place3d();
+    }
     addEventListener("resize", place3d);
     if (window.ResizeObserver) new ResizeObserver(place3d).observe(box);
     function loadMx() {
@@ -146,7 +149,7 @@
       box.classList.toggle("mx-mode", name === "mx"); mxBox.hidden = name !== "mx";
       box.querySelectorAll("[role=tab]").forEach((b) => { const on = b.dataset.tab === name; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
       if (name === "mx") loadMx();
-      place3d();
+      show3d();
       if (!box.hidden && !matchMedia("(max-width: 820px)").matches) {  // 넓어진 창이 화면 밖으로 나가면 당김
         const r = box.getBoundingClientRect();
         if (r.right > innerWidth) { box.style.left = Math.max(0, innerWidth - r.width - 12) + "px"; box.style.right = "auto"; }
@@ -200,7 +203,7 @@
     });
 
     function toggle(open) {
-      open = open ?? box.hidden; box.hidden = !open; fab.setAttribute("aria-expanded", String(open)); place3d();
+      open = open ?? box.hidden; box.hidden = !open; fab.setAttribute("aria-expanded", String(open)); show3d();
       if (open) { draw(); if (mxMode()) { const c = mxBox.querySelector(".mx-cell"); if (c) c.focus(); } else x.focus(); } else fab.focus();
     }
     fab.addEventListener("click", () => toggle());

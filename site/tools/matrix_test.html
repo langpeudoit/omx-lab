@@ -144,6 +144,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const outs = [...document.getElementById("calc").querySelectorAll(".mx-out")];
     return outs.length === 3 && outs[1].textContent.trim().startsWith("0.162");
   });
+  T("행렬 탭을 누르면 3D 다시 열림", () => { const m = OmxCalc._mx; OmxCalc.tab("mx"); m.set3d(false); const closed = !m.open3d(); OmxCalc.tab("num"); OmxCalc.tab("mx"); const re = m.open3d(); m.set3d(false); OmxCalc.close(); OmxCalc.open(); const re2 = m.open3d(); return closed && re && re2; });
   T("숫자 탭 그대로", () => (OmxCalc.tab("num"), document.getElementById("calc").querySelector(".keys").offsetParent !== null));
   T("탭 상태가 aria 에 반영", () => { const t = document.querySelectorAll("#calc [role=tab]"); return t[0].getAttribute("aria-selected") === "true" && t[1].getAttribute("aria-selected") === "false"; });
   T("결과 칸 너비 = 입력 칸 너비", () => {
@@ -223,5 +224,5 @@ AT("3D: A·B 점 = B 에서 A·B 로", async () => { const k = mk3({ A: [["cos(9
 AT("3D: A·B 행렬 = A 자세에서 자기 축으로 B 만큼 (로봇 기준)", async () => { const k = mk3({ A: [["cos(35)","-sin(35)","0"],["sin(35)","cos(35)","0"],["0","0","1"]], B: [["1","0","0"],["0","cos(30)","-sin(30)"],["0","sin(30)","cos(30)"]] }); k.c.op("mul"); k.c.finish(); await wait(2200); const s = k.c.view3d(); const txt = k.c.root.querySelector(".mx-3d").textContent; k.done(); return s.kind === "frame" && eq(s.before.R, rzd(35)) && eq(s.cur.R, M.mul(rzd(35), rxd(30))) && eq(s.at(0.5).R, M.mul(rzd(35), rxd(15))) && s.rot === true && txt.includes("A: 지금 자세") && txt.includes("B: 더 움직일 만큼") && txt.includes("로봇의 x 축(빨강) 기준 30°"); });
 AT("3D: 그릴 수 없는 크기는 안내", async () => { const k = mk3({ A: [["1","2","3"],["4","5","6"]] }); await wait(600); const txt = k.c.root.querySelector(".mx-3d").textContent; k.done(); return txt.includes("3D 로 그릴 수 있는 크기"); });
 AT("3D: 빈 A 면 그림 상자 숨기고 안내만", async () => { const k = mk3(); await wait(600); const svg = k.c.root.querySelector(".mx3-svg"); const msg = k.c.root.querySelector(".mx3-msg").textContent; const hidden = getComputedStyle(svg).display === "none"; k.c.set({ A: [["1","0","0"],["0","1","0"],["0","0","1"]] }); await wait(600); const shown = getComputedStyle(svg).display !== "none"; k.done(); return hidden && msg.includes("A 를 채우면") && shown; });
-AT("전부 실행됨", async () => { await wait(7000); return total === 91; });
+AT("전부 실행됨", async () => { await wait(7000); return total === 92; });
 </script></body></html>
