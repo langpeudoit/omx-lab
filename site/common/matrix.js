@@ -331,10 +331,11 @@
       const k = idx;
       if (cur.kind === "mul") {
         const s = cur.steps[k], A = st.A;
+        const side = $('[data-m="B"]').offsetLeft > $('[data-m="A"]').offsetLeft;  // B 가 A 오른쪽일 때만 선 (세로로 쌓이면 강조만)
         for (let t = 0; t < A.c; t++) {
           gcell("A", s.i, t).classList.add("mx-hl");
           gcell("B", t, s.j).classList.add("mx-hl");
-          line(gcell("A", s.i, t), gcell("B", t, s.j), "l1", "edge");
+          if (side) line(gcell("A", s.i, t), gcell("B", t, s.j), "l1", "edge");
         }
         const o = $('.mx-out[data-i="' + s.i + '"][data-j="' + s.j + '"]');
         if (o) o.classList.add("mx-now");

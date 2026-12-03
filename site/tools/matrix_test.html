@@ -141,8 +141,46 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   T("숫자 탭 그대로", () => (OmxCalc.tab("num"), document.getElementById("calc").querySelector(".keys").offsetParent !== null));
   T("탭 상태가 aria 에 반영", () => { const t = document.querySelectorAll("#calc [role=tab]"); return t[0].getAttribute("aria-selected") === "true" && t[1].getAttribute("aria-selected") === "false"; });
+  T("결과 칸 너비 = 입력 칸 너비", () => {
+    const m = OmxCalc._mx; OmxCalc.tab("mx"); m.set({A: [["1","2","3"],["4","5","6"],["7","8","9"]], B: [["1"],["0"],["1"]]}); m.op("mul"); m.finish();
+    const w = m.root.querySelector(".mx-cell").offsetWidth, o = m.root.querySelector(".mx-out").offsetWidth;
+    if (!(w === o)) throw new Error("W" + w + "," + o + "," + m.root.querySelectorAll(".mx-out").length); return w > 40 && w === o && m.root.querySelectorAll(".mx-out").length === 3;
+  });
+  T("좁아서 세로로 쌓이면 선 없음, 넓으면 선 있음", () => {
+    const run = (px) => {
+      const d = document.body.appendChild(document.createElement("div")); d.style.width = px + "px"; d.style.position = "absolute"; d.style.left = "0"; d.style.top = "600px";
+      const x = OmxMatrix.mount(d, {}); x.set({A: [["2","1"],["0","4"]], B: [["3","0"],["1","5"]]}); x.op("mul"); x.next();
+      const side = d.querySelector('[data-m="B"]').offsetLeft > d.querySelector('[data-m="A"]').offsetLeft;
+      const n = d.querySelectorAll(".mx-lines line").length; x.destroy(); d.remove(); return {side, n};
+    };
+    const nar = run(150), wide = run(700);
+    return !nar.side && nar.n === 0 && wide.side && wide.n === 2;
+  });
+  T("행렬 칸에서 Esc 누르면 계산기 닫힘", () => {
+    const box = document.getElementById("calc"); OmxCalc.open(); OmxCalc.tab("mx"); const c = box.querySelector(".mx-cell");
+    c.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true})); const ok = box.hidden; OmxCalc.tab("num"); return ok;
+  });
+  T("숫자 탭 입력칸에서 Esc 도 닫힘", () => {
+    const box = document.getElementById("calc"); OmxCalc.open(); OmxCalc.tab("num");
+    document.getElementById("calc-x").dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true})); return box.hidden;
+  });
   try { localStorage.removeItem("omx-lab-calc"); } catch (e) {}
   OmxCalc.close(); pending--; setTitle((pass === total && pending === 0 ? "PASS " : "FAIL ") + pass + "/" + total);
 });
-AT("전부 실행됨", async () => { await wait(1500); return total === 67; });
+AT("깨진 저장값에도 계산기 살아 있음", async () => {
+  if (document.readyState === "loading") await new Promise((r) => document.addEventListener("DOMContentLoaded", () => setTimeout(r, 50)));  // 위 계산기 검사가 저장값을 지운 뒤에
+  localStorage.setItem("omx-lab-calc", JSON.stringify({tab: "mx", mx: {A: 5, B: "x"}}));
+  const f = document.body.appendChild(document.createElement("iframe")); f.style.cssText = "position:absolute;left:0;top:1500px;width:900px;height:600px";
+  f.srcdoc = '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="../common/lab.css"><body><script src="../common/calc.js"><\/script>';
+  await new Promise((r) => { f.onload = r; });
+  const w = f.contentWindow; let ok = false;
+  try {
+    for (let i = 0; i < 40 && !(w.OmxCalc && w.OmxCalc._mx); i++) await wait(100);
+    w.OmxCalc.open(); const d = f.contentDocument;
+    ok = typeof w.OmxCalc.close === "function" && !d.getElementById("calc").hidden && !!w.OmxCalc._mx && d.querySelector("#calc .mx-cell") !== null;
+    w.OmxCalc.close();
+  } finally { f.remove(); try { localStorage.removeItem("omx-lab-calc"); } catch (e) {} }
+  return ok;
+});
+AT("전부 실행됨", async () => { await wait(2500); return total === 72; });
 </script></body></html>

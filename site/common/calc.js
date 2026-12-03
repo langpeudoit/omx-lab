@@ -100,7 +100,9 @@
     }
     function mountMx() {
       if (inst || !window.OmxMatrix) return;
-      inst = OmxMatrix.mount(mxBox, { deg: () => st.deg, state: st.mx || undefined, onChange: () => { try { st.mx = inst.get(); } catch (e) { /* 무시 */ } save(); } });
+      const mk = (state) => OmxMatrix.mount(mxBox, { deg: () => st.deg, state, onChange: () => { try { st.mx = inst.get(); } catch (e) { /* 무시 */ } save(); } });
+      try { inst = mk(st.mx || undefined); }
+      catch (e) { st.mx = null; mxBox.innerHTML = ""; try { inst = mk(undefined); } catch (e2) { mxBox.textContent = "행렬 계산기를 불러오지 못했습니다"; return; } }  // 저장값이 깨져도 계산기는 살림
       api._mx = inst;
     }
     function loadMx() {
@@ -108,7 +110,9 @@
       if (loading || !SRC) return;
       loading = true;
       const sc = document.createElement("script"); sc.src = new URL("matrix.js", SRC).href;
-      sc.onload = mountMx; document.head.appendChild(sc);
+      sc.onload = mountMx;
+      sc.onerror = () => { loading = false; mxBox.textContent = "행렬 계산기를 불러오지 못했습니다"; };
+      document.head.appendChild(sc);
     }
     function tab(name) {
       name = name === "mx" ? "mx" : "num"; st.tab = name;
@@ -148,7 +152,8 @@
       else insert(k);
     });
     x.addEventListener("input", preview);
-    x.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); run(); } else if (e.key === "Escape") toggle(false); });
+    x.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); run(); } });
+    box.addEventListener("keydown", (e) => { if (e.key === "Escape") toggle(false); });
     tape.addEventListener("click", (e) => {
       const t = e.target.closest("[data-i]"); if (!t) return; const h = st.hist[+t.dataset.i];
       if (t.classList.contains("ex")) { x.value = h.ex; x.focus(); preview(); } else insert(h.rs);
