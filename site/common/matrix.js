@@ -148,7 +148,7 @@
     let sel = null;    // 고른 결과 칸 [i, j]
     let errMsg = "";
     let errAt = null;  // {name, i, j}
-    let fillKind = ""; // 열려 있는 채우기 입력 줄
+    const fillKind = { A: "", B: "" }; // 행렬마다 열려 있는 채우기 입력 줄
     let cur = null;    // 한 칸씩 보여 줄 계산 {kind:"mul"|"det2"|"det3", obj, steps, total}
     let idx = -1;      // 현재 단계 (시작 전 -1)
     let timer = null;  // 자동 재생
@@ -194,14 +194,13 @@
       const m = st[name], box = $('[data-m="' + name + '"]');
       let head = '<div class="mx-head"><b>' + name + "</b>" +
         '<select class="mx-size" aria-label="' + name + ' 크기">' + sizeOptions(m) + "</select>";
-      if (name === "A") {
-        head += '<select class="mx-fill" aria-label="빠른 채우기">' +
-          FILLS.map((f) => '<option value="' + f[0] + '"' + (f[0] === fillKind ? " selected" : "") + ">" + f[1] + "</option>").join("") + "</select>";
-      }
+      head += '<select class="mx-fill" aria-label="' + name + ' 빠른 채우기">' +
+        FILLS.map((f) => '<option value="' + f[0] + '"' + (f[0] === fillKind[name] ? " selected" : "") + ">" + f[1] + "</option>").join("") + "</select>";
       head += "</div>";
       let fillRow = "";
-      if (name === "A" && fillKind && fillKind !== "I") {
-        fillRow = '<div class="mx-fillrow">' + (fillKind === "T"
+      const fk = fillKind[name];
+      if (fk && fk !== "I") {
+        fillRow = '<div class="mx-fillrow">' + (fk === "T"
           ? '<input type="text" class="mx-fin" data-k="x" placeholder="x" aria-label="x"><input type="text" class="mx-fin" data-k="y" placeholder="y" aria-label="y"><input type="text" class="mx-fin" data-k="z" placeholder="z" aria-label="z">'
           : '<input type="text" class="mx-fin" data-k="t" placeholder="θ" aria-label="θ">') +
           '<button type="button" data-act="dofill">채우기</button></div>';
@@ -438,14 +437,14 @@
     function set(s) {
       if (s.A) st.A = toMat(s.A, st.A);
       if (s.B) st.B = toMat(s.B, st.B);
-      fillKind = "";
+      fillKind.A = fillKind.B = "";
       reset(); drawAll(); changed();
     }
 
     function clear() {
       st.A = { r: 3, c: 3, cells: blank(3, 3) };
       st.B = { r: 3, c: 3, cells: blank(3, 3) };
-      fillKind = "";
+      fillKind.A = fillKind.B = "";
       reset(); drawAll(); changed();
     }
 
@@ -455,14 +454,14 @@
       st[name] = { r, c, cells };
     }
 
-    function inVal(k) { return ((root.querySelector('.mx-fin[data-k="' + k + '"]') || {}).value || "").trim() || "0"; }
+    function inVal(name, k) { return (($('[data-m="' + name + '"] .mx-fin[data-k="' + k + '"]') || {}).value || "").trim() || "0"; }
 
-    function doFill(kind) {
-      const A = st.A, sq = A.r === A.c ? A.r : 0;
-      if (kind === "I") st.A = toMat(math.fill.identity(sq || 4));
-      else if (kind === "T") st.A = toMat(math.fill.trans(inVal("x"), inVal("y"), inVal("z")));
-      else st.A = toMat(math.fill.rot(kind, inVal("t"), sq === 3 ? 3 : 4));
-      fillKind = "";
+    function doFill(name, kind) {
+      const M = st[name], sq = M.r === M.c ? M.r : 0;
+      if (kind === "I") st[name] = toMat(math.fill.identity(sq || 4));
+      else if (kind === "T") st[name] = toMat(math.fill.trans(inVal(name, "x"), inVal(name, "y"), inVal(name, "z")));
+      else st[name] = toMat(math.fill.rot(kind, inVal(name, "t"), sq === 3 ? 3 : 4));
+      fillKind[name] = "";
       reset(); drawAll(); changed();
     }
 
@@ -483,8 +482,9 @@
         resize(t.closest(".mx-mat").dataset.m, r, c);
         reset(); drawAll(); changed();
       } else if (t.classList.contains("mx-fill")) {
-        fillKind = t.value;
-        if (fillKind === "I") doFill("I"); else if (fillKind) { reset(); drawMat("A"); } else drawMat("A");
+        const name = t.closest(".mx-mat").dataset.m;
+        fillKind[name] = t.value;
+        if (t.value === "I") doFill(name, "I"); else if (t.value) { reset(); drawMat(name); } else drawMat(name);
       }
     });
     root.addEventListener("click", (e) => {
@@ -504,10 +504,10 @@
       else if (act === "toA") {
         if (!res || res.kind !== "mat") return;
         st.A = toMat(res.M.map((r) => r.map((v) => (Math.abs(v) < 1e-9 ? "0" : String(+v.toPrecision(12))))));
-        fillKind = "";
+        fillKind.A = "";
         reset(); drawAll(); changed();
       } else if (act === "clear") clear();
-      else if (act === "dofill") doFill(fillKind);
+      else if (act === "dofill") { const name = b.closest(".mx-mat").dataset.m; doFill(name, fillKind[name]); }
     });
 
     function destroy() { pause(); window.removeEventListener("resize", onResize); root.remove(); }
