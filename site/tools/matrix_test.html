@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>행렬 계산 검사 중…</title>
+<style>body{font:14px system-ui;margin:16px} td,th{border:1px solid #ccc;padding:3px 8px} .p{color:#15803d;font-weight:700} .f{color:#b91c1c;font-weight:700}</style><link rel="stylesheet" href="../common/lab.css"></head>
+<body><h1 id="sum">행렬 계산 검사 중…</h1><table><tbody id="out"></tbody></table>
+<script src="../common/calc.js"></script>
+<script src="../common/matrix3d.js"></script>
+<script src="../common/matrix.js"></script>
+<script>
+let pass = 0, total = 0; const out = document.getElementById("out");
+const near = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b));
+const eq = (a, b) => a.length === b.length && a.every((r, i) => r.length === b[i].length && r.every((v, j) => near(v, b[i][j])));
+const throws = (fn, text) => { try { fn(); return false; } catch (e) { return e.message.includes(text); } };
+let pending = 0;
+const setTitle = (t) => { document.title = document.getElementById("sum").textContent = t; };
+window.onerror = (m) => { setTitle("FAIL 스크립트 오류: " + m); };
+window.addEventListener("unhandledrejection", (e) => { setTitle("FAIL 스크립트 오류: " + (e.reason && e.reason.message || e.reason)); });
+function T(name, fn) {
+  let ok, msg = "";
+  try { ok = fn() === true; } catch (e) { ok = false; msg = e.message; }
+  total++; if (ok) pass++;
+  out.insertAdjacentHTML("beforeend", `<tr><td>${name}</td><td>${msg}</td><td class="${ok ? "p" : "f"}">${ok ? "PASS" : "FAIL"}</td></tr>`);
+  setTitle((pass === total && pending === 0 ? "PASS " : "FAIL ") + pass + "/" + total);
+}
+const M = (window.OmxMatrix || {}).math;
+T("OmxMatrix 있음", () => !!M);
+T("곱 2×2", () => eq(M.mul([[2,1],[0,4]], [[3,0],[1,5]]), [[7,5],[4,20]]));
+T("곱 4×4·4×1", () => eq(M.mul([[1,0,0,0.1],[0,1,0,0],[0,0,1,0.2],[0,0,0,1]], [[1],[2],[3],[1]]), [[1.1],[2],[3.2],[1]]));
+T("곱 단계 수·순서", () => { const s = M.mulSteps([[2,1],[0,4]], [[3,0],[1,5]]); return s.length === 4 && s[1].i === 0 && s[1].j === 1 && s[0].terms[0].p === 6 && s[0].sum === 7; });
+T("크기 안 맞음", () => throws(() => M.mul([[1,2,3]], [[1,2,3]]), "A 의 열 수(3)와 B 의 행 수(1)가 같아야 곱할 수 있습니다"));
+T("det 2×2", () => near(M.det([[1,2],[3,4]]), -2) && M.detSteps([[1,2],[3,4]]).ad === 4);
+T("det 3×3 값", () => near(M.det([[6,1,1],[4,-2,5],[2,8,7]]), -306));
+T("det 3×3 단계", () => { const p = M.detSteps([[6,1,1],[4,-2,5],[2,8,7]]); return p.kind === "3x3" && p.terms.map(t => t.sign).join() === "1,-1,1" && near(p.terms[0].minorDet, -54); });
+T("det 4×4 값만", () => M.detSteps([[1,0,0,0],[0,2,0,0],[0,0,3,0],[0,0,0,4]]).kind === "value" && near(M.det([[1,0,0,0],[0,2,0,0],[0,0,3,0],[0,0,0,4]]), 24));
+T("det 4×4 비대각", () => near(M.det([[2,-1,0,3],[1,4,-2,0],[0,5,1,-1],[7,0,2,1]]), -263));
+T("det 정사각 아님", () => throws(() => M.det([[1,2,3],[4,5,6]]), "정사각 행렬만 행렬식을 구할 수 있습니다"));
+T("전치", () => eq(M.transpose([[1,2,3],[4,5,6]]), [[1,4],[2,5],[3,6]]));
+T("Rz(90)·x축 = y축", () => eq(M.mul(M.parse("A", M.fill.rot("z","90",3), {deg:true}), [[1],[0],[0]]), [[0],[1],[0]]));
+T("Rz 칸 식 그대로", () => M.fill.rot("z","30",3)[0][1] === "-sin(30)");
+T("Ry(90)·x축 = -z축", () => eq(M.mul(M.parse("A", M.fill.rot("y","90",3), {deg:true}), [[1],[0],[0]]), [[0],[0],[-1]]));
+T("동차 4×4 회전+이동", () => { const R = M.parse("A", M.fill.rot("z","90",4), {deg:true}); R[0][3] = 0.1; return eq(M.mul(R, [[1],[0],[0],[1]]), [[0.1],[1],[0],[1]]); });
+T("이동 T", () => eq(M.parse("A", M.fill.trans("0.1","0","0.2"), {}), [[1,0,0,0.1],[0,1,0,0],[0,0,1,0.2],[0,0,0,1]]));
+T("빈 칸 = 0", () => eq(M.parse("A", [["", "2"],["3", " "]], {}), [[0,2],[3,0]]));
+T("칸 식 오류 위치", () => { try { M.parse("A", [["1","2","3"],["4","5","foo(1)"]], {}); return false; } catch (e) { return e.message.startsWith("A 2행 3열: ") && e.cell.join() === "1,2"; } });
+T("RAD 설정", () => near(M.parse("A", [["cos(pi)"]], {deg:false})[0][0], -1));
+T("fmt", () => M.fmt(0.28067) === "0.2807" && M.fmt(-0) === "0" && M.fmt(3e-12) === "0" && M.fmt(12345.6) === "12350");
+// ---- 화면 부품
+let a, b;
+const mk = (o) => OmxMatrix.mount(document.body.appendChild(document.createElement("div")), o);
+T("부품 만들기", () => { a = mk(); b = mk(); a.set({A: [["2","1"],["0","4"]], B: [["3","0"],["1","5"]]}); return true; });
+T("부품 두 개 따로", () => b.get().A.cells.flat().join() !== "2,1,0,4");
+T("곱 바로 결과", () => a.op("mul") && (a.finish(), a.root.querySelectorAll(".mx-out")[1].textContent.trim() === "5"));
+T("고른 값 기본 = 마지막 칸", () => a.value() === 20);
+T("칸 고르기", () => (a.root.querySelectorAll(".mx-out")[0].click(), a.value() === 7));
+T("det", () => (a.set({A: [["1","2"],["3","4"]]}), a.op("det"), a.finish(), a.value() === -2));
+T("det≈0 안내", () => (a.set({A: [["1","2"],["2","4"]]}), a.op("det"), a.finish(), a.root.textContent.includes("역행렬이 없습니다")));
+T("칸 오류 표시", () => (a.set({A: [["1","foo(1)"],["3","4"]]}), a.op("det") === false && a.root.querySelector(".mx-cell.err") !== null && a.root.textContent.includes("A 1행 2열: ")));
+T("결과 → A", () => { a.set({A: [["2","1"],["0","4"]], B: [["3","0"],["1","5"]]}); a.op("mul"); a.finish(); a.root.querySelector("[data-act=toA]").click(); return a.get().A.cells.flat().join() === "7,5,4,20"; });
+T("지우기: A·B 빈 3×3, 결과·선택 지움", () => { let saved = null; const box = document.createElement("div"); document.body.appendChild(box); const c = OmxMatrix.mount(box, { onChange: () => { saved = c.get(); } }); c.set({A: [["1","2"],["3","4"]], B: [["5"],["6"]]}); c.op("mul"); c.finish(); c.root.querySelector("[data-act=clear]").click(); const g = c.get(); const ok = g.A.r === 3 && g.A.c === 3 && g.B.r === 3 && g.B.c === 3 && g.A.cells.flat().concat(g.B.cells.flat()).every((v) => v === "") && c.root.querySelector(".mx-result").textContent.trim() === "" && c.value() == null && saved && saved.A.r === 3; c.destroy(); box.remove(); return ok; });
+T("B 빠른 채우기: Rx(30), A 는 그대로", () => { const box = document.createElement("div"); document.body.appendChild(box); const c = OmxMatrix.mount(box, {}); c.set({A: [["1","2"],["3","4"]]}); const bm = c.root.querySelector('[data-m="B"]'); const sel = bm.querySelector(".mx-fill"); if (!sel) { c.destroy(); box.remove(); return false; } sel.value = "x"; sel.dispatchEvent(new Event("change", {bubbles: true})); const fin = c.root.querySelector('[data-m="B"] .mx-fin[data-k="t"]'); if (!fin || c.root.querySelector('[data-m="A"] .mx-fin')) { c.destroy(); box.remove(); return false; } fin.value = "30"; c.root.querySelector('[data-m="B"] [data-act="dofill"]').click(); const g = c.get(); const B = OmxMatrix.math.parse("B", g.B.cells, {deg: true}); const ok = g.B.r === 3 && g.B.c === 3 && Math.abs(B[1][1] - Math.cos(Math.PI / 6)) < 1e-12 && Math.abs(B[1][2] + 0.5) < 1e-12 && B[0][0] === 1 && g.A.cells.flat().join() === "1,2,3,4"; c.destroy(); box.remove(); return ok; });
+T("B 빠른 채우기: 단위행렬·이동 T", () => { const box = document.createElement("div"); document.body.appendChild(box); const c = OmxMatrix.mount(box, {}); const sel = () => c.root.querySelector('[data-m="B"] .mx-fill'); sel().value = "I"; sel().dispatchEvent(new Event("change", {bubbles: true})); const okI = c.get().B.cells.flat().join() === "1,0,0,0,1,0,0,0,1"; sel().value = "T"; sel().dispatchEvent(new Event("change", {bubbles: true})); c.root.querySelector('[data-m="B"] .mx-fin[data-k="x"]').value = "0.1"; c.root.querySelector('[data-m="B"] [data-act="dofill"]').click(); const g = c.get().B; const ok = okI && g.r === 4 && g.cells[0][3] === "0.1" && g.cells[3][3] === "1"; c.destroy(); box.remove(); return ok; });
+T("onChange 저장 모양", () => { let s; const c = mk({onChange: v => s = v}); c.set({A: [["1"]]}); return s && s.A.r === 1 && s.A.c === 1; });
+const filled = (x) => [...x.root.querySelectorAll(".mx-out")].some((o) => o.textContent.trim() !== "");
+const mul = (x) => (x.set({A: [["2","1"],["0","4"]], B: [["3","0"],["1","5"]]}), x.op("mul"), x.finish(), x.value() === 20 && filled(x));
+T("칸 고치면 결과 지워짐", () => { const x = mk(); if (!mul(x)) return false; const inp = x.root.querySelector(".mx-cell"); inp.value = "9"; inp.dispatchEvent(new Event("input", {bubbles: true})); return x.value() === null && !filled(x); });
+T("크기 바꾸면 결과 지워짐", () => { const x = mk(); if (!mul(x)) return false; const sel = x.root.querySelector(".mx-size"); sel.value = "3x3"; sel.dispatchEvent(new Event("change", {bubbles: true})); return x.value() === null && !filled(x); });
+T("틀린 칸 하나만 표시", () => { const x = mk(); x.set({A: [["1","foo(1)"],["3","4"]], B: [["1","0"],["0","1"]]}); const r = x.op("mul"); return r === false && x.root.querySelectorAll(".mx-cell.err").length === 1 && x.value() === null && x.root.querySelector(".mx-result").textContent.trim() === ""; });
+T("고치고 다시 하면 오류 표시 사라짐", () => { const x = mk(); x.set({A: [["1","foo(1)"],["3","4"]], B: [["1","0"],["0","1"]]}); x.op("mul"); x.set({A: [["1","2"],["3","4"]]}); const r = x.op("mul"); x.finish(); return r === true && x.root.querySelectorAll(".mx-cell.err").length === 0 && x.value() === 4; });
+T("곱 크기 안 맞음 문구", () => { const x = mk(); x.set({A: [["1","2","3"]], B: [["1","2","3"]]}); return x.op("mul") === false && x.root.textContent.includes("A 의 열 수(3)와 B 의 행 수(1)가 같아야 곱할 수 있습니다"); });
+T("정사각 아님 det 문구", () => { const x = mk(); x.set({A: [["1","2","3"],["4","5","6"]]}); return x.op("det") === false && x.root.textContent.includes("정사각 행렬만 행렬식을 구할 수 있습니다"); });
+// ---- 한 칸씩 애니메이션
+const c = OmxMatrix.mount(document.body.appendChild(document.createElement("div")));
+const seen = []; c.onStep(s => seen.push(s));
+c.set({A: [["2","1"],["0","4"]], B: [["3","0"],["1","5"]]}); c.op("mul");
+T("시작 전 단계 -1", () => c.step() === -1);
+T("한 칸", () => c.next() && seen.at(-1).text1 === "2×3 + 1×1" && seen.at(-1).text2 === "= 6 + 1 = 7" && seen.at(-1).total === 4);
+T("채운 칸만 숫자", () => [...c.root.querySelectorAll(".mx-out")].map(x => x.textContent.trim()).join() === "7,,,");
+T("강조 행·열", () => c.root.querySelectorAll(".mx-hl").length === 4);
+T("선 2개", () => c.root.querySelectorAll(".mx-lines line").length === 2);
+T("뒤로", () => (c.next(), c.prev(), c.step() === 0));
+T("끝에서 next false", () => { c.finish(); return c.next() === false; });
+T("음수 괄호", () => { c.set({A: [["-0.5","1"]], B: [["2"],["3"]]}); c.op("mul"); c.next(); return seen.at(-1).text1 === "(−0.5)×2 + 1×3"; });
+T("입력 바꾸면 처음으로", () => { c.op("mul"); c.next(); c.set({B: [["4"],["3"]]}); return c.step() === -1 && c.root.querySelectorAll(".mx-hl").length === 0; });
+T("det 2×2 세 단계", () => { c.set({A: [["1","2"],["3","4"]]}); c.op("det"); c.next(); c.next(); c.next(); return seen.at(-1).text2.endsWith("= −2") && c.next() === false; });
+T("det 3×3 부호", () => { c.set({A: [["6","1","1"],["4","-2","5"],["2","8","7"]]}); c.op("det"); c.next(); return seen.at(-1).text1.startsWith("+ 6 × det") && seen.at(-1).text2 === "= + 6 × (−54) = −324"; });
+T("줌해도 선 좌표 같음", () => { c.set({A: [["2","1"],["0","4"]], B: [["3","0"],["1","5"]]}); c.op("mul"); c.next(); const x1 = c.root.querySelector(".mx-lines line").getAttribute("x1"); c.root.style.transform = "scale(2)"; c.prev(); c.next(); const x2 = c.root.querySelector(".mx-lines line").getAttribute("x1"); c.root.style.transform = ""; return x1 === x2; });
+T("자동 재생 속도", () => { c.speed(3); return c.root.querySelector(".mx-speed").value === "3"; });
+const NOTE = "끝자리는 반올림 때문에 다를 수 있음";
+const sq = (x, A, B) => { x.set({A, B}); };
+T("반올림 안내 곱", () => { const x = mk(); sq(x, [["2","1"],["0","4"]], [["3","0"],["1","5"]]); x.op("mul"); x.next(); return x.root.querySelector(".mx-note").textContent === NOTE; });
+T("반올림 안내 det", () => { const x = mk(); x.set({A: [["1","2"],["3","4"]]}); x.op("det"); x.next(); const a = x.root.querySelector(".mx-note").textContent === NOTE; const y = mk(); y.set({A: [["6","1","1"],["4","-2","5"],["2","8","7"]]}); y.op("det"); y.next(); return a && y.root.querySelector(".mx-note").textContent === NOTE; });
+T("재생 중 칸 고치면 전부 지움", () => {
+  const x = mk(); sq(x, [["2","1"],["0","4"]], [["3","0"],["1","5"]]); x.op("mul"); x.next(); x.play();
+  const inp = x.root.querySelector(".mx-cell"); inp.value = "9"; inp.dispatchEvent(new Event("input", {bubbles: true}));
+  return x.step() === -1 && x.root.querySelectorAll(".mx-hl").length === 0 && x.root.querySelectorAll(".mx-lines line").length === 0 &&
+    x.root.querySelector(".mx-steps").textContent.trim() === "" && !filled(x);
+});
+T("준비 상태에서 바로 결과", () => { const x = mk(); sq(x, [["2","1"],["0","4"]], [["3","0"],["1","5"]]); x.op("mul"); x.finish(); return x.step() === 3 && [...x.root.querySelectorAll(".mx-out")].every(o => o.textContent.trim() !== ""); });
+T("전치·4×4 det 단계 없음", () => {
+  const x = mk(); x.set({A: [["1","2"],["3","4"]]}); x.op("T"); const t = x.next() === false && filled(x);
+  const y = mk(); y.set({A: [["1","0","0","0"],["0","2","0","0"],["0","0","3","0"],["0","0","0","4"]]}); y.op("det");
+  return t && y.value() === 24 && y.next() === false && y.step() === -1;
+});
+// ---- 시간이 걸리는 검사 (끝나기 전에는 제목이 FAIL)
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+function AT(name, fn) {
+  pending++; setTitle("FAIL 대기 중");
+  Promise.resolve().then(fn).then((ok) => ok === true, () => false).then((ok) => {
+    pending--; total++; if (ok) pass++;
+    out.insertAdjacentHTML("beforeend", `<tr><td>${name}</td><td></td><td class="${ok ? "p" : "f"}">${ok ? "PASS" : "FAIL"}</td></tr>`);
+    setTitle((pass === total && pending === 0 ? "PASS " : "FAIL ") + pass + "/" + total);
+  });
+}
+const play3 = () => { const x = mk(); sq(x, [["2","1"],["0","4"]], [["3","0"],["1","5"]]); x.op("mul"); x.speed(3); x.play(); return x; };
+AT("자동 재생이 저절로 넘어감", async () => { const x = play3(); await wait(500); const s = x.step(); x.pause(); return s >= 0; });
+AT("재생 중 reset 하면 멈춤", async () => { const x = play3(); x.reset(); await wait(800); return x.step() === -1; });
+AT("재생 중 set 하면 멈춤", async () => { const x = play3(); x.set({B: [["4","0"],["1","5"]]}); await wait(800); return x.step() === -1; });
+AT("재생 중 destroy 하면 멈춤", async () => {
+  const x = play3(); let n = 0; x.onStep(() => n++); await wait(500); x.destroy(); const m = n; await wait(800); return m >= 1 && n === m;
+});
+// ---- 떠 있는 계산기 탭 (계산기는 DOMContentLoaded 에서 build 되므로 그 뒤에 검사)
+pending++; setTitle("FAIL 대기 중");
+document.addEventListener("DOMContentLoaded", () => {
+  try { localStorage.removeItem("omx-lab-calc"); } catch (e) {}
+  T("탭 전환", () => { OmxCalc.open(); OmxCalc.tab("mx"); const box = document.getElementById("calc"); return box.classList.contains("mx-mode") && box.querySelector(".mx") !== null && box.querySelector(".keys").offsetParent === null; });
+  T("저장", () => JSON.parse(localStorage.getItem("omx-lab-calc")).tab === "mx");
+  T("오른쪽 끝에서 넓어져도 화면 안", () => { OmxCalc.tab("num"); const box = document.getElementById("calc"); box.style.left = (innerWidth - 350) + "px"; box.style.right = "auto"; OmxCalc.tab("mx"); const r = box.getBoundingClientRect(); return r.width > 600 && r.right <= innerWidth; });
+  T("답 넣기", () => {
+    const inp = document.body.appendChild(Object.assign(document.createElement("input"), {type: "number"})); inp.focus();
+    inp.dispatchEvent(new FocusEvent("focusin", {bubbles: true}));
+    const box = document.getElementById("calc"); OmxCalc.tab("mx"); OmxCalc._mx.set({A: [["1","2"],["3","4"]]}); OmxCalc._mx.op("det"); OmxCalc._mx.finish();
+    box.querySelector(".put").click(); const ok = inp.value === "-2"; inp.remove(); return ok;
+  });
+  T("값 없으면 먼저 계산하세요", () => {
+    const box = document.getElementById("calc"); OmxCalc._mx.reset(); const inp = document.body.appendChild(Object.assign(document.createElement("input"), {type: "number", value: "7"}));
+    inp.focus(); inp.dispatchEvent(new FocusEvent("focusin", {bubbles: true})); box.querySelector(".put").click();
+    const ok = inp.value === "7" && box.querySelector(".calc-foot .sp").textContent === "먼저 계산하세요"; inp.remove(); return ok;
+  });
+  T("DEG/RAD 바꾸면 행렬 부품 reset", () => {
+    const box = document.getElementById("calc"); OmxCalc._mx.set({A: [["1","2"],["3","4"]]}); OmxCalc._mx.op("det"); OmxCalc._mx.finish();
+    const had = OmxCalc._mx.value() === -2; box.querySelector(".mode").click(); const ok = had && OmxCalc._mx.value() === null; box.querySelector(".mode").click(); return ok;
+  });
+  T("Rz(30)·B 결과 2행 0.162…", () => {
+    const m = OmxCalc._mx; m.set({A: OmxMatrix.math.fill.rot("z", "30", 3), B: [["0.3241"],["0"],["0.1132"]]}); m.op("mul"); m.finish();
+    const outs = [...document.getElementById("calc").querySelectorAll(".mx-out")];
+    return outs.length === 3 && outs[1].textContent.trim().startsWith("0.162");
+  });
+  T("행렬 탭을 누르면 3D 다시 열림", () => { const m = OmxCalc._mx; OmxCalc.tab("mx"); m.set3d(false); const closed = !m.open3d(); OmxCalc.tab("num"); OmxCalc.tab("mx"); const re = m.open3d(); m.set3d(false); OmxCalc.close(); OmxCalc.open(); const re2 = m.open3d(); return closed && re && re2; });
+  T("숫자 탭 그대로", () => (OmxCalc.tab("num"), document.getElementById("calc").querySelector(".keys").offsetParent !== null));
+  T("탭 상태가 aria 에 반영", () => { const t = document.querySelectorAll("#calc [role=tab]"); return t[0].getAttribute("aria-selected") === "true" && t[1].getAttribute("aria-selected") === "false"; });
+  T("결과 칸 너비 = 입력 칸 너비", () => {
+    const m = OmxCalc._mx; OmxCalc.tab("mx"); m.set({A: [["1","2","3"],["4","5","6"],["7","8","9"]], B: [["1"],["0"],["1"]]}); m.op("mul"); m.finish();
+    const w = m.root.querySelector(".mx-cell").offsetWidth, o = m.root.querySelector(".mx-out").offsetWidth;
+    if (!(w === o)) throw new Error("W" + w + "," + o + "," + m.root.querySelectorAll(".mx-out").length); return w > 40 && w === o && m.root.querySelectorAll(".mx-out").length === 3;
+  });
+  T("좁아서 세로로 쌓이면 선 없음, 넓으면 선 있음", () => {
+    const run = (px) => {
+      const d = document.body.appendChild(document.createElement("div")); d.style.width = px + "px"; d.style.position = "absolute"; d.style.left = "0"; d.style.top = "600px";
+      const x = OmxMatrix.mount(d, {}); x.set({A: [["2","1"],["0","4"]], B: [["3","0"],["1","5"]]}); x.op("mul"); x.next();
+      const side = d.querySelector('[data-m="B"]').offsetLeft > d.querySelector('[data-m="A"]').offsetLeft;
+      const n = d.querySelectorAll(".mx-lines line").length; x.destroy(); d.remove(); return {side, n};
+    };
+    const nar = run(150), wide = run(700);
+    return !nar.side && nar.n === 0 && wide.side && wide.n === 2;
+  });
+  T("각도 단위 바꾸면 칸 아래 값도 갱신", () => {
+    const box = document.getElementById("calc"); OmxCalc.open(); OmxCalc.tab("mx");
+    if (box.querySelector(".mode").textContent !== "DEG") box.querySelector(".mode").click();
+    OmxCalc._mx.set({A: [["cos(30)","0"],["0","1"]]});
+    const h = () => box.querySelector('[data-m="A"] .mx-hint').textContent;
+    const a = h(); box.querySelector(".mode").click(); const b = h(); box.querySelector(".mode").click();
+    return a === "= 0.866" && b === "= 0.1543" && h() === "= 0.866";
+  });
+  T("결과 → A 에 e- 잔여값 없음, 결과 칸 title, 음수 부호 모두 −", () => {
+    const d = document.body.appendChild(document.createElement("div")); d.style.cssText = "position:absolute;left:0;top:2200px;width:700px";
+    const x = OmxMatrix.mount(d, {}); x.set({A: M.fill.rot("z","90",3), B: M.fill.rot("z","0",3)}); x.op("mul"); x.finish();
+    const outs = [...d.querySelectorAll(".mx-out")];
+    const titleOk = outs.every((o) => o.title !== "" && !isNaN(+o.title));
+    const dispMinus = d.textContent.includes("−") && !d.querySelector(".mx-result").textContent.includes("-");
+    d.querySelector('[data-act="toA"]').click();
+    const noE = [...d.querySelectorAll('[data-m="A"] .mx-cell')].every((c) => !c.value.includes("e-"));
+    x.destroy(); d.remove(); return titleOk && noE && dispMinus && M.fmt(-1.5e-7).includes("e-");
+  });
+  T("행렬 칸에서 Esc 누르면 계산기 닫힘", () => {
+    const box = document.getElementById("calc"); OmxCalc.open(); OmxCalc.tab("mx"); const c = box.querySelector(".mx-cell");
+    c.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true})); const ok = box.hidden; OmxCalc.tab("num"); return ok;
+  });
+  T("숫자 탭 입력칸에서 Esc 도 닫힘", () => {
+    const box = document.getElementById("calc"); OmxCalc.open(); OmxCalc.tab("num");
+    document.getElementById("calc-x").dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true})); return box.hidden;
+  });
+  try { localStorage.removeItem("omx-lab-calc"); } catch (e) {}
+  OmxCalc.close(); pending--; setTitle((pass === total && pending === 0 ? "PASS " : "FAIL ") + pass + "/" + total);
+});
+AT("깨진 저장값에도 계산기 살아 있음", async () => {
+  if (document.readyState === "loading") await new Promise((r) => document.addEventListener("DOMContentLoaded", () => setTimeout(r, 50)));  // 위 계산기 검사가 저장값을 지운 뒤에
+  localStorage.setItem("omx-lab-calc", JSON.stringify({tab: "mx", mx: {A: 5, B: "x"}}));
+  const f = document.body.appendChild(document.createElement("iframe")); f.style.cssText = "position:absolute;left:0;top:1500px;width:900px;height:600px";
+  f.srcdoc = '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="../common/lab.css"><body><script src="../common/calc.js"><\/script>';
+  await new Promise((r) => { f.onload = r; });
+  const w = f.contentWindow; let ok = false;
+  try {
+    for (let i = 0; i < 40 && !(w.OmxCalc && w.OmxCalc._mx); i++) await wait(100);
+    w.OmxCalc.open(); const d = f.contentDocument;
+    ok = typeof w.OmxCalc.close === "function" && !d.getElementById("calc").hidden && !!w.OmxCalc._mx && d.querySelector("#calc .mx-cell") !== null;
+    w.OmxCalc.close();
+  } finally { f.remove(); try { localStorage.removeItem("omx-lab-calc"); } catch (e) {} }
+  return ok;
+});
+// ---- 3D 보기 (B: 지금 좌표 → A: 바꾸는 행렬 → A·B: 결과)
+const G3 = (window.OmxMatrix3D || {}).math;
+const rzd = (d) => { const t = d * Math.PI / 180; return [[Math.cos(t), -Math.sin(t), 0], [Math.sin(t), Math.cos(t), 0], [0, 0, 1]]; };
+const rxd = (d) => { const t = d * Math.PI / 180; return [[1, 0, 0], [0, Math.cos(t), -Math.sin(t)], [0, Math.sin(t), Math.cos(t)]]; };
+T("3D: OmxMatrix3D 있음", () => !!G3 && typeof OmxMatrix3D.view === "function");
+T("3D: 회전 판정", () => G3.isRot(rzd(30)) && G3.isRot(M.mul(rzd(35), rxd(30))) && !G3.isRot([[2,0,0],[0,1,0],[0,0,1]]) && !G3.isRot([[1,0,0],[0,1,0],[0,0,-1]]));
+T("3D: 축·각 Rz(35)", () => { const a = G3.axisAngle(rzd(35)); return near(a.angle, 35 * Math.PI / 180) && near(a.axis[2], 1) && Math.abs(a.axis[0]) < 1e-9; });
+T("3D: 축·각 Rx(180)", () => { const a = G3.axisAngle(rxd(180)); return near(a.angle, Math.PI) && near(Math.abs(a.axis[0]), 1); });
+T("3D: 축·각 단위행렬 = 0°", () => near(G3.axisAngle([[1,0,0],[0,1,0],[0,0,1]]).angle, 0));
+T("3D: 중간 = 반만 돈 회전", () => eq(G3.interp({R: rxd(30), t: [0,0,0]}, {R: M.mul(rzd(90), rxd(30)), t: [0,0,0]}, 0.5).R, M.mul(rzd(45), rxd(30))));
+T("3D: 2×2·4×4 를 3D 좌표로", () => { const a = G3.frame([[0,-1],[1,0]]), b = G3.frame([[1,0,0,0.1],[0,1,0,0.2],[0,0,1,0.3],[0,0,0,1]]); return eq(a.R, [[0,-1,0],[1,0,0],[0,0,1]]) && eq([b.t], [[0.1,0.2,0.3]]) && G3.frame([[1,2,3]]) === null; });
+function mk3(state) { const box = document.createElement("div"); document.body.appendChild(box); const c = OmxMatrix.mount(box, { state }); return { c, box, done() { c.destroy(); box.remove(); } }; }
+T("3D: 기본으로 열림, 닫기·저장", () => { const k = mk3(); const v = k.c.root.querySelector(".mx-3d"); const open1 = v && !v.querySelector(".mx-3d-body").hidden; k.c.root.querySelector('[data-v3="toggle"]').click(); const closed = v.querySelector(".mx-3d-body").hidden && k.c.get().v3d === false; k.done(); const k2 = mk3({ v3d: false }); const still = k2.c.root.querySelector(".mx-3d-body").hidden; k2.done(); return open1 && closed && still; });
+AT("3D: 계산 전 = 원래 축 → A", async () => { const k = mk3({ A: [["cos(90)","-sin(90)","0"],["sin(90)","cos(90)","0"],["0","0","1"]] }); await wait(2200); const s = k.c.view3d(); const txt = k.c.root.querySelector(".mx-3d").textContent; k.done(); return s.kind === "frame" && eq(s.before.R, [[1,0,0],[0,1,0],[0,0,1]]) && eq(s.cur.R, rzd(90)) && txt.includes("원래 축") && txt.includes("A: 바꾸는 행렬"); });
+AT("3D: A·B 점 = B 에서 A·B 로", async () => { const k = mk3({ A: [["cos(90)","-sin(90)","0"],["sin(90)","cos(90)","0"],["0","0","1"]], B: [["1"],["0"],["0"]] }); k.c.op("mul"); k.c.finish(); await wait(2200); const s = k.c.view3d(); const txt = k.c.root.querySelector(".mx-3d").textContent; k.done(); return s.kind === "point" && eq([s.before.p], [[1,0,0]]) && eq([s.cur.p], [[0,1,0]]) && txt.includes("B: 지금 점") && txt.includes("A·B: 결과"); });
+AT("3D: A·B 행렬 = A 자세에서 자기 축으로 B 만큼 (로봇 기준)", async () => { const k = mk3({ A: [["cos(35)","-sin(35)","0"],["sin(35)","cos(35)","0"],["0","0","1"]], B: [["1","0","0"],["0","cos(30)","-sin(30)"],["0","sin(30)","cos(30)"]] }); k.c.op("mul"); k.c.finish(); await wait(2200); const s = k.c.view3d(); const txt = k.c.root.querySelector(".mx-3d").textContent; k.done(); return s.kind === "frame" && eq(s.before.R, rzd(35)) && eq(s.cur.R, M.mul(rzd(35), rxd(30))) && eq(s.at(0.5).R, M.mul(rzd(35), rxd(15))) && s.rot === true && txt.includes("A: 지금 자세") && txt.includes("B: 더 움직일 만큼") && txt.includes("로봇의 x 축(빨강) 기준 30°"); });
+AT("3D: 그릴 수 없는 크기는 안내", async () => { const k = mk3({ A: [["1","2","3"],["4","5","6"]] }); await wait(600); const txt = k.c.root.querySelector(".mx-3d").textContent; k.done(); return txt.includes("3D 로 그릴 수 있는 크기"); });
+AT("3D: 빈 A 면 그림 상자 숨기고 안내만", async () => { const k = mk3(); await wait(600); const svg = k.c.root.querySelector(".mx3-svg"); const msg = k.c.root.querySelector(".mx3-msg").textContent; const hidden = getComputedStyle(svg).display === "none"; k.c.set({ A: [["1","0","0"],["0","1","0"],["0","0","1"]] }); await wait(600); const shown = getComputedStyle(svg).display !== "none"; k.done(); return hidden && msg.includes("A 를 채우면") && shown; });
+AT("전부 실행됨", async () => { await wait(7000); return total === 92; });
+</script></body></html>
