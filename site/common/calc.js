@@ -109,10 +109,9 @@
       if (window.OmxMatrix) return mountMx();
       if (loading || !SRC) return;
       loading = true;
-      const sc = document.createElement("script"); sc.src = new URL("matrix.js", SRC).href;
-      sc.onload = mountMx;
-      sc.onerror = () => { loading = false; mxBox.textContent = "행렬 계산기를 불러오지 못했습니다"; };
-      document.head.appendChild(sc);
+      const load = (file, ok, bad) => { const sc = document.createElement("script"); sc.src = new URL(file, SRC).href; sc.onload = ok; sc.onerror = bad; document.head.appendChild(sc); };
+      const main = () => load("matrix.js", mountMx, () => { loading = false; mxBox.textContent = "행렬 계산기를 불러오지 못했습니다"; });
+      if (window.OmxMatrix3D) main(); else load("matrix3d.js", main, main);  // 3D 보기를 못 불러와도 계산기는 씀
     }
     function tab(name) {
       name = name === "mx" ? "mx" : "num"; st.tab = name;

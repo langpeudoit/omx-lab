@@ -153,6 +153,9 @@
     let idx = -1;      // 현재 단계 (시작 전 -1)
     let timer = null;  // 자동 재생
     let spd = 1;       // 속도 배율
+    let lastOp = "";   // 마지막 계산 (3D 보기의 전·후를 정함)
+    let v3open = !(opts.state && opts.state.v3d === false);
+    let v3 = null, v3timer = 0;
     const cbs = [];
 
     const root = document.createElement("div");
@@ -165,18 +168,26 @@
         '<section class="mx-mat" data-m="B"></section>' +
       '</div>' +
       '<div class="mx-ops">' +
-        '<button type="button" data-act="mul">A·B</button>' +
-        '<button type="button" data-act="det">det A</button>' +
-        '<button type="button" data-act="T">Aᵀ</button>' +
-        '<button type="button" data-act="toA">결과 → A</button>' +
+        '<button type="button" data-act="mul" title="행렬 곱: A 의 행 × B 의 열을 한 칸씩">A·B</button>' +
+        '<button type="button" data-act="det" title="행렬식: 넓이·부피가 몇 배가 되는지 (0 이면 특이점)">det A</button>' +
+        '<button type="button" data-act="T" title="전치: 대각선을 기준으로 행과 열을 맞바꿈">Aᵀ</button>' +
+        '<button type="button" data-act="toA" title="결과를 A 로 옮겨 다음 곱을 이어 하기">결과 → A</button>' +
         '<button type="button" data-act="clear" title="A·B 를 빈 3×3 으로">지우기</button>' +
       '</div>' +
-      '<div class="mx-result" aria-live="polite"></div>' +
-      '<svg class="mx-lines" aria-hidden="true"></svg>' +
+      '<div class="mx-low"><div class="mx-left">' +
+        '<div class="mx-result" aria-live="polite"></div>' +
+        '<div class="mx-steps"></div>' +
+        '<div class="mx-ctl"></div>' +
+        '<div class="mx-err" role="alert"></div>' +
       '</div>' +
-      '<div class="mx-steps"></div>' +
-      '<div class="mx-ctl"></div>' +
-      '<div class="mx-err" role="alert"></div>';
+      (window.OmxMatrix3D && opts.view3d !== false
+        ? '<div class="mx-3d"><div class="mx-3d-head"><b title="세 축(x·y·z)이 어떻게 바뀌나. 끌어서 돌려 볼 수 있음">3D 보기</b>' +
+          '<button type="button" data-v3="replay" title="전 → 후 움직임을 처음부터 다시">▶ 다시 보기</button>' +
+          '<button type="button" data-v3="toggle"></button></div><div class="mx-3d-body"></div></div>'
+        : '') +
+      '</div>' +
+      '<svg class="mx-lines" aria-hidden="true"></svg>' +
+      '</div>';
     el.appendChild(root);
     const $ = (q) => root.querySelector(q);
 
@@ -226,6 +237,7 @@
     }
 
     function drawResult() {
+      update3d();
       const box = $(".mx-result");
       const out = res || prep;
       if (!out) { box.innerHTML = ""; return; }
@@ -245,6 +257,63 @@
           (res || (cur && i * c + j <= idx) ? show(M[i][j]) : "") + "</button>";
       }
       box.innerHTML = h + "</div>";
+    }
+
+    // ---------------------------------------------------------------- 3D 보기 (로봇 기준)
+    // 계산 전: 원래 축 → A / A·B (B 행렬): A 자세에서 자기 축으로 B 만큼 / A·B (B 점): 점 B → A·B / Aᵀ: A → Aᵀ
+    function spec3d() {
+      const G = window.OmxMatrix3D.math, ID = { R: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], t: [0, 0, 0] };
+      const SIZE = "3D 로 그릴 수 있는 크기: 2×2 · 3×3 · 4×4 (점은 B 에 2×1 · 3×1 · 4×1)";
+      let A, B;
+      try { A = math.parse("A", st.A.cells, { deg: deg() }); } catch (e) { return { msg: "A 에 계산할 수 없는 칸이 있어요" }; }
+      if (res && res.kind === "mat" && lastOp === "mul") {
+        try { B = math.parse("B", st.B.cells, { deg: deg() }); } catch (e) { return { msg: SIZE }; }
+        const fA = G.frame(A), pB = G.point(B), fB = G.frame(B);
+        if (fA && pB) return {
+          kind: "point", before: { p: pB }, after: { p: G.apply(fA, pB) }, change: fA.R,
+          at: (u) => ({ p: G.apply(G.interp(ID, fA, u), pB) }),
+          labels: { before: "B: 지금 점", by: "A: 바꾸는 행렬", after: "A·B: 결과" },
+        };
+        if (fA && fB) return {
+          kind: "frame", before: fA, after: G.local(fA, fB, 1), change: fB.R, about: fA,
+          at: (u) => G.local(fA, fB, u),
+          labels: { before: "A: 지금 자세", by: "B: 더 움직일 만큼", after: "A·B: 결과" },
+        };
+        return { msg: SIZE };
+      }
+      if (res && res.kind === "mat" && lastOp === "T") {
+        const fA = G.frame(A), fT = G.frame(res.M);
+        if (!fA || !fT) return { msg: SIZE };
+        return {
+          kind: "frame", before: fA, after: fT, change: null,
+          at: (u) => G.interp(fA, fT, u),
+          labels: { before: "A", by: "전치: 행과 열을 맞바꿈", after: "Aᵀ: 결과" },
+        };
+      }
+      if (st.A.cells.every((r) => r.every((v) => String(v).trim() === ""))) return { msg: "A 를 채우면 3D 로 보여요 (빠른 채우기 → Rz(θ) 등)" };
+      const fA = G.frame(A);
+      if (!fA) return { msg: SIZE };
+      return {
+        kind: "frame", before: ID, after: fA, change: fA.R,
+        at: (u) => G.interp(ID, fA, u),
+        labels: { before: "원래 축", by: "A: 바꾸는 행렬", after: "A 를 적용한 축" },
+      };
+    }
+    function draw3dHead() {
+      const w = $(".mx-3d"); if (!w) return;
+      const t = w.querySelector('[data-v3="toggle"]');
+      t.textContent = v3open ? "닫기" : "열기"; t.setAttribute("aria-expanded", String(v3open));
+      w.querySelector(".mx-3d-body").hidden = !v3open;
+      w.querySelector('[data-v3="replay"]').hidden = !v3open;
+    }
+    function update3d(now) {
+      if (!$(".mx-3d") || !v3open) return;
+      clearTimeout(v3timer);
+      const run = () => {
+        if (!v3) v3 = window.OmxMatrix3D.view($(".mx-3d-body"));
+        v3.show(spec3d());
+      };
+      if (now) run(); else v3timer = setTimeout(run, 180);  // 입력 중에는 잠깐 기다렸다가
     }
 
     function drawErr() { $(".mx-err").textContent = errMsg; }
@@ -278,6 +347,7 @@
 
     function op(kind) {
       reset();
+      lastOp = kind;
       try {
         if (kind === "mul") {
           const p = parseAB(["A", "B"]);
@@ -410,10 +480,10 @@
       const ctl = $(".mx-ctl");
       if (!ctl.firstChild) {
         ctl.innerHTML =
-          '<button type="button" data-ctl="prev">◀ 한 칸</button>' +
-          '<button type="button" data-ctl="next">▶ 한 칸</button>' +
+          '<button type="button" data-ctl="prev" title="한 단계 뒤로">◀ 한 칸</button>' +
+          '<button type="button" data-ctl="next" title="한 단계 앞으로">▶ 한 칸</button>' +
           '<button type="button" data-ctl="play"></button>' +
-          '<button type="button" data-ctl="end">⏭ 바로 결과</button>' +
+          '<button type="button" data-ctl="end" title="남은 단계를 건너뛰고 결과 보기">⏭ 바로 결과</button>' +
           '<label class="mx-spd">속도 <input type="range" class="mx-speed" min="0.25" max="3" step="0.25" value="' + spd + '" aria-label="재생 속도"></label>';
       }
       const on = !!cur;
@@ -421,7 +491,7 @@
       ctl.querySelector('[data-ctl="next"]').disabled = !on || idx >= cur.total - 1;
       ctl.querySelector('[data-ctl="end"]').disabled = !on || idx >= cur.total - 1;
       const pb = ctl.querySelector('[data-ctl="play"]');
-      pb.disabled = !on; pb.textContent = timer ? "⏸" : "⏵ 자동";
+      pb.disabled = !on; pb.textContent = timer ? "⏸" : "⏵ 자동"; pb.title = timer ? "멈춤" : "한 칸씩 자동으로 넘기기";
       ctl.hidden = !on;
     }
 
@@ -432,7 +502,7 @@
       return M[c[0]][c[1]];
     }
 
-    function get() { return { A: copy(st.A), B: copy(st.B) }; }
+    function get() { return { A: copy(st.A), B: copy(st.B), v3d: v3open }; }
 
     function set(s) {
       if (s.A) st.A = toMat(s.A, st.A);
@@ -497,6 +567,12 @@
         else if (k === "end") { pause(); finish(); } else if (k === "play") { timer ? pause() : play(); }
         return;
       }
+      const v = e.target.closest("[data-v3]");
+      if (v) {
+        if (v.dataset.v3 === "toggle") { v3open = !v3open; draw3dHead(); if (v3open) update3d(true); changed(); }
+        else if (v3) v3.replay();
+        return;
+      }
       const b = e.target.closest("[data-act]");
       if (!b) return;
       const act = b.dataset.act;
@@ -510,12 +586,13 @@
       else if (act === "dofill") { const name = b.closest(".mx-mat").dataset.m; doFill(name, fillKind[name]); }
     });
 
-    function destroy() { pause(); window.removeEventListener("resize", onResize); root.remove(); }
+    function destroy() { pause(); clearTimeout(v3timer); if (v3) v3.destroy(); window.removeEventListener("resize", onResize); root.remove(); }
 
-    drawAll(); drawCtl();
+    draw3dHead(); drawAll(); drawCtl();
     return {
       root, set, get, op, finish, reset, clear, refresh, value, destroy, next, prev, play, pause, speed,
       step: () => idx,
+      view3d: () => (v3 ? v3.state() : null),
       onStep: (f) => { cbs.push(f); },
     };
   }

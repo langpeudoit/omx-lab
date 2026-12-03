@@ -3,6 +3,7 @@
 <style>body{font:14px system-ui;margin:16px} td,th{border:1px solid #ccc;padding:3px 8px} .p{color:#15803d;font-weight:700} .f{color:#b91c1c;font-weight:700}</style><link rel="stylesheet" href="../common/lab.css"></head>
 <body><h1 id="sum">행렬 계산 검사 중…</h1><table><tbody id="out"></tbody></table>
 <script src="../common/calc.js"></script>
+<script src="../common/matrix3d.js"></script>
 <script src="../common/matrix.js"></script>
 <script>
 let pass = 0, total = 0; const out = document.getElementById("out");
@@ -204,5 +205,22 @@ AT("깨진 저장값에도 계산기 살아 있음", async () => {
   } finally { f.remove(); try { localStorage.removeItem("omx-lab-calc"); } catch (e) {} }
   return ok;
 });
-AT("전부 실행됨", async () => { await wait(2500); return total === 78; });
+// ---- 3D 보기 (B: 지금 좌표 → A: 바꾸는 행렬 → A·B: 결과)
+const G3 = (window.OmxMatrix3D || {}).math;
+const rzd = (d) => { const t = d * Math.PI / 180; return [[Math.cos(t), -Math.sin(t), 0], [Math.sin(t), Math.cos(t), 0], [0, 0, 1]]; };
+const rxd = (d) => { const t = d * Math.PI / 180; return [[1, 0, 0], [0, Math.cos(t), -Math.sin(t)], [0, Math.sin(t), Math.cos(t)]]; };
+T("3D: OmxMatrix3D 있음", () => !!G3 && typeof OmxMatrix3D.view === "function");
+T("3D: 회전 판정", () => G3.isRot(rzd(30)) && G3.isRot(M.mul(rzd(35), rxd(30))) && !G3.isRot([[2,0,0],[0,1,0],[0,0,1]]) && !G3.isRot([[1,0,0],[0,1,0],[0,0,-1]]));
+T("3D: 축·각 Rz(35)", () => { const a = G3.axisAngle(rzd(35)); return near(a.angle, 35 * Math.PI / 180) && near(a.axis[2], 1) && Math.abs(a.axis[0]) < 1e-9; });
+T("3D: 축·각 Rx(180)", () => { const a = G3.axisAngle(rxd(180)); return near(a.angle, Math.PI) && near(Math.abs(a.axis[0]), 1); });
+T("3D: 축·각 단위행렬 = 0°", () => near(G3.axisAngle([[1,0,0],[0,1,0],[0,0,1]]).angle, 0));
+T("3D: 중간 = 반만 돈 회전", () => eq(G3.interp({R: rxd(30), t: [0,0,0]}, {R: M.mul(rzd(90), rxd(30)), t: [0,0,0]}, 0.5).R, M.mul(rzd(45), rxd(30))));
+T("3D: 2×2·4×4 를 3D 좌표로", () => { const a = G3.frame([[0,-1],[1,0]]), b = G3.frame([[1,0,0,0.1],[0,1,0,0.2],[0,0,1,0.3],[0,0,0,1]]); return eq(a.R, [[0,-1,0],[1,0,0],[0,0,1]]) && eq([b.t], [[0.1,0.2,0.3]]) && G3.frame([[1,2,3]]) === null; });
+function mk3(state) { const box = document.createElement("div"); document.body.appendChild(box); const c = OmxMatrix.mount(box, { state }); return { c, box, done() { c.destroy(); box.remove(); } }; }
+T("3D: 기본으로 열림, 닫기·저장", () => { const k = mk3(); const v = k.c.root.querySelector(".mx-3d"); const open1 = v && !v.querySelector(".mx-3d-body").hidden; k.c.root.querySelector('[data-v3="toggle"]').click(); const closed = v.querySelector(".mx-3d-body").hidden && k.c.get().v3d === false; k.done(); const k2 = mk3({ v3d: false }); const still = k2.c.root.querySelector(".mx-3d-body").hidden; k2.done(); return open1 && closed && still; });
+AT("3D: 계산 전 = 원래 축 → A", async () => { const k = mk3({ A: [["cos(90)","-sin(90)","0"],["sin(90)","cos(90)","0"],["0","0","1"]] }); await wait(2200); const s = k.c.view3d(); const txt = k.c.root.querySelector(".mx-3d").textContent; k.done(); return s.kind === "frame" && eq(s.before.R, [[1,0,0],[0,1,0],[0,0,1]]) && eq(s.cur.R, rzd(90)) && txt.includes("원래 축") && txt.includes("A: 바꾸는 행렬"); });
+AT("3D: A·B 점 = B 에서 A·B 로", async () => { const k = mk3({ A: [["cos(90)","-sin(90)","0"],["sin(90)","cos(90)","0"],["0","0","1"]], B: [["1"],["0"],["0"]] }); k.c.op("mul"); k.c.finish(); await wait(2200); const s = k.c.view3d(); const txt = k.c.root.querySelector(".mx-3d").textContent; k.done(); return s.kind === "point" && eq([s.before.p], [[1,0,0]]) && eq([s.cur.p], [[0,1,0]]) && txt.includes("B: 지금 점") && txt.includes("A·B: 결과"); });
+AT("3D: A·B 행렬 = A 자세에서 자기 축으로 B 만큼 (로봇 기준)", async () => { const k = mk3({ A: [["cos(35)","-sin(35)","0"],["sin(35)","cos(35)","0"],["0","0","1"]], B: [["1","0","0"],["0","cos(30)","-sin(30)"],["0","sin(30)","cos(30)"]] }); k.c.op("mul"); k.c.finish(); await wait(2200); const s = k.c.view3d(); const txt = k.c.root.querySelector(".mx-3d").textContent; k.done(); return s.kind === "frame" && eq(s.before.R, rzd(35)) && eq(s.cur.R, M.mul(rzd(35), rxd(30))) && eq(s.at(0.5).R, M.mul(rzd(35), rxd(15))) && s.rot === true && txt.includes("A: 지금 자세") && txt.includes("B: 더 움직일 만큼") && txt.includes("로봇의 x 축(빨강) 기준 30°"); });
+AT("3D: 그릴 수 없는 크기는 안내", async () => { const k = mk3({ A: [["1","2","3"],["4","5","6"]] }); await wait(600); const txt = k.c.root.querySelector(".mx-3d").textContent; k.done(); return txt.includes("3D 로 그릴 수 있는 크기"); });
+AT("전부 실행됨", async () => { await wait(7000); return total === 90; });
 </script></body></html>
