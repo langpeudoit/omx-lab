@@ -341,7 +341,6 @@
         return {
           text1: s.terms.map((t) => par(t.a) + "×" + par(t.b)).join(" + "),
           text2: "= " + s.terms.map((t) => par(t.p)).join(" + ") + " = " + show(s.sum),
-          note: s.terms.length > 1 ? "숫자는 유효숫자 4자리로 반올림해 보여 줍니다" : "",
         };
       }
       if (cur.kind === "det2") {
@@ -375,7 +374,7 @@
       if (!cur || idx < 0) return;
       const r = describe();
       $(".mx-steps").innerHTML = '<div class="mx-t1"></div><div class="mx-t2"></div><div class="mx-note"></div>';
-      $(".mx-t1").textContent = r.text1; $(".mx-t2").textContent = r.text2; $(".mx-note").textContent = r.note || "";
+      $(".mx-t1").textContent = r.text1; $(".mx-t2").textContent = r.text2; $(".mx-note").textContent = "끝자리는 반올림 때문에 다를 수 있음";
       const info = { op: cur.kind === "mul" ? "mul" : "det", index: idx, total: cur.total, text1: r.text1, text2: r.text2 };
       cbs.forEach((f) => f(info));
     }

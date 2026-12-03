@@ -9,6 +9,7 @@ let pass = 0, total = 0; const out = document.getElementById("out");
 const near = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b));
 const eq = (a, b) => a.length === b.length && a.every((r, i) => r.length === b[i].length && r.every((v, j) => near(v, b[i][j])));
 const throws = (fn, text) => { try { fn(); return false; } catch (e) { return e.message.includes(text); } };
+let pending = 0;
 const setTitle = (t) => { document.title = document.getElementById("sum").textContent = t; };
 window.onerror = (m) => { setTitle("FAIL 스크립트 오류: " + m); };
 window.addEventListener("unhandledrejection", (e) => { setTitle("FAIL 스크립트 오류: " + (e.reason && e.reason.message || e.reason)); });
@@ -17,7 +18,7 @@ function T(name, fn) {
   try { ok = fn() === true; } catch (e) { ok = false; msg = e.message; }
   total++; if (ok) pass++;
   out.insertAdjacentHTML("beforeend", `<tr><td>${name}</td><td>${msg}</td><td class="${ok ? "p" : "f"}">${ok ? "PASS" : "FAIL"}</td></tr>`);
-  setTitle((pass === total ? "PASS " : "FAIL ") + pass + "/" + total);
+  setTitle((pass === total && pending === 0 ? "PASS " : "FAIL ") + pass + "/" + total);
 }
 const M = (window.OmxMatrix || {}).math;
 T("OmxMatrix 있음", () => !!M);
@@ -78,5 +79,38 @@ T("det 2×2 세 단계", () => { c.set({A: [["1","2"],["3","4"]]}); c.op("det");
 T("det 3×3 부호", () => { c.set({A: [["6","1","1"],["4","-2","5"],["2","8","7"]]}); c.op("det"); c.next(); return seen.at(-1).text1.startsWith("+ 6 × det") && seen.at(-1).text2 === "= + 6 × (−54) = −324"; });
 T("줌해도 선 좌표 같음", () => { c.set({A: [["2","1"],["0","4"]], B: [["3","0"],["1","5"]]}); c.op("mul"); c.next(); const x1 = c.root.querySelector(".mx-lines line").getAttribute("x1"); c.root.style.transform = "scale(2)"; c.prev(); c.next(); const x2 = c.root.querySelector(".mx-lines line").getAttribute("x1"); c.root.style.transform = ""; return x1 === x2; });
 T("자동 재생 속도", () => { c.speed(3); return c.root.querySelector(".mx-speed").value === "3"; });
-T("전부 실행됨", () => total === 49);
+const NOTE = "끝자리는 반올림 때문에 다를 수 있음";
+const sq = (x, A, B) => { x.set({A, B}); };
+T("반올림 안내 곱", () => { const x = mk(); sq(x, [["2","1"],["0","4"]], [["3","0"],["1","5"]]); x.op("mul"); x.next(); return x.root.querySelector(".mx-note").textContent === NOTE; });
+T("반올림 안내 det", () => { const x = mk(); x.set({A: [["1","2"],["3","4"]]}); x.op("det"); x.next(); const a = x.root.querySelector(".mx-note").textContent === NOTE; const y = mk(); y.set({A: [["6","1","1"],["4","-2","5"],["2","8","7"]]}); y.op("det"); y.next(); return a && y.root.querySelector(".mx-note").textContent === NOTE; });
+T("재생 중 칸 고치면 전부 지움", () => {
+  const x = mk(); sq(x, [["2","1"],["0","4"]], [["3","0"],["1","5"]]); x.op("mul"); x.next(); x.play();
+  const inp = x.root.querySelector(".mx-cell"); inp.value = "9"; inp.dispatchEvent(new Event("input", {bubbles: true}));
+  return x.step() === -1 && x.root.querySelectorAll(".mx-hl").length === 0 && x.root.querySelectorAll(".mx-lines line").length === 0 &&
+    x.root.querySelector(".mx-steps").textContent.trim() === "" && !filled(x);
+});
+T("준비 상태에서 바로 결과", () => { const x = mk(); sq(x, [["2","1"],["0","4"]], [["3","0"],["1","5"]]); x.op("mul"); x.finish(); return x.step() === 3 && [...x.root.querySelectorAll(".mx-out")].every(o => o.textContent.trim() !== ""); });
+T("전치·4×4 det 단계 없음", () => {
+  const x = mk(); x.set({A: [["1","2"],["3","4"]]}); x.op("T"); const t = x.next() === false && filled(x);
+  const y = mk(); y.set({A: [["1","0","0","0"],["0","2","0","0"],["0","0","3","0"],["0","0","0","4"]]}); y.op("det");
+  return t && y.value() === 24 && y.next() === false && y.step() === -1;
+});
+// ---- 시간이 걸리는 검사 (끝나기 전에는 제목이 FAIL)
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+function AT(name, fn) {
+  pending++; setTitle("FAIL 대기 중");
+  Promise.resolve().then(fn).then((ok) => ok === true, () => false).then((ok) => {
+    pending--; total++; if (ok) pass++;
+    out.insertAdjacentHTML("beforeend", `<tr><td>${name}</td><td></td><td class="${ok ? "p" : "f"}">${ok ? "PASS" : "FAIL"}</td></tr>`);
+    setTitle((pass === total && pending === 0 ? "PASS " : "FAIL ") + pass + "/" + total);
+  });
+}
+const play3 = () => { const x = mk(); sq(x, [["2","1"],["0","4"]], [["3","0"],["1","5"]]); x.op("mul"); x.speed(3); x.play(); return x; };
+AT("자동 재생이 저절로 넘어감", async () => { const x = play3(); await wait(500); const s = x.step(); x.pause(); return s >= 0; });
+AT("재생 중 reset 하면 멈춤", async () => { const x = play3(); x.reset(); await wait(800); return x.step() === -1; });
+AT("재생 중 set 하면 멈춤", async () => { const x = play3(); x.set({B: [["4","0"],["1","5"]]}); await wait(800); return x.step() === -1; });
+AT("재생 중 destroy 하면 멈춤", async () => {
+  const x = play3(); let n = 0; x.onStep(() => n++); await wait(500); x.destroy(); const m = n; await wait(800); return m >= 1 && n === m;
+});
+AT("전부 실행됨", async () => { await wait(1500); return total === 58; });
 </script></body></html>
