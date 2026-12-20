@@ -38,7 +38,7 @@
     { n: 6, id: "push", unit: "statics", ready: false, title: "어느 방향으로 밀 때 제일 셀까", concept: "손끝 힘 방향과 τ = Jᵀ·F" },
     { n: 7, id: "slip", unit: "statics", ready: true, title: "미끄러짐", concept: "마찰 한계 Ft ≤ μ·Fn, 파지력" },
     { n: 8, id: "tipping", unit: "statics", ready: true, title: "넘어짐", concept: "무게중심과 지지 영역, 빠른 동작의 관성" },
-    { n: 9, id: "inertia", unit: "dyn", ready: false, title: "뻗은 팔은 왜 느리게 돌까", concept: "자세에 따라 바뀌는 관성 M(q)" },
+    { n: 9, id: "inertia", unit: "dyn", ready: true, title: "뻗은 팔은 왜 느리게 돌까", concept: "자세에 따라 바뀌는 관성 M(q)" },
     { n: 10, id: "pendulum", unit: "dyn", ready: false, title: "힘 빠진 팔 흔들기", concept: "진자 주기로 관성과 중력 확인" },
     { n: 11, id: "coupling", unit: "dyn", ready: false, title: "어깨를 돌리면 팔꿈치가 끌려간다", concept: "관절 결합, M(q)의 대각선 밖 항" },
     { n: 12, id: "centrifugal", unit: "dyn", ready: false, title: "원심력은 무시해도 될까", concept: "코리올리·원심력 C(q, q̇)·q̇" },

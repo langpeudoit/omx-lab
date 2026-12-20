@@ -38,6 +38,7 @@
     <article class="card" id="acc">
       <h2><span class="num">2</span>가속에 드는 토크 M(q)·<span class="d2">q</span></h2>
       <div class="formula">τ ≈ m × L² × α &nbsp;&nbsp;(무게가 팔 끝 한 점에 있다고 볼 때)</div>
+      <p class="note">실제 관절에는 서보 안 모터의 관성(armature)이 더해집니다. OMX의 joint1은 0.005 kg·m²로, 뻗은 팔 관성의 약 4분의 1입니다. 이 계산기는 모터 관성을 빼고 계산하므로 실제보다 작게 나옵니다. → <a data-ref="inertia" href="../inertia/">상황 {n}</a>에서 직접 해 보기</p>
       <div class="fields">
         <div class="field"><label for="a-m">무게 m (g)</label><input type="number" id="a-m" inputmode="decimal" step="any" value="1000"></div>
         <div class="field"><label for="a-l">축에서 거리 L (cm)</label><input type="number" id="a-l" inputmode="decimal" step="any" value="50"></div>

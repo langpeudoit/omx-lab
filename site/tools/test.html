@@ -50,9 +50,29 @@ const TESTS = {
     expect("torque: 목록 현재 항목", () => txt(d.querySelector(".item.on")).includes("명령을 보내도 안 움직임"), txt(d.querySelector(".item.on")));
     expect("torque: 준비 중 항목은 링크 아님", () => !d.querySelector('a.item[data-id="push"]') && d.querySelector('.item.soon[data-id="push"]'));
     expect("torque: {n} 남은 글자 없음", () => ![...d.querySelectorAll("[data-ref]")].some((a) => a.textContent.includes("{")));
-    expect("torque: 진행 0 / 14", () => txt(d.querySelector(".progress .cnt")) === "0 / 14", txt(d.querySelector(".progress .cnt")));
+    expect("torque: 진행 0 / 15", () => txt(d.querySelector(".progress .cnt")) === "0 / 15", txt(d.querySelector(".progress .cnt")));
     expect("torque: 로고·이름·제작자", () => d.querySelector(".brand img.logo") && txt(d.querySelector(".brand b")) === "피지컬AI 실험실" && d.querySelector('.maker[href="https://www.youtube.com/@langpeudoit"]'));
     expect("torque: 시뮬 창 그대로", () => d.querySelector(".main #viewport"));
+  },
+  async inertia() {
+    clearStore();
+    const f = await load("../inertia/"), d = f.contentDocument;
+    expect("inertia: 제목 번호 9", () => txt(d.querySelector(".main h1 .n")) === "9", txt(d.querySelector(".main h1 .n")));
+    expect("inertia: 단계줄 개념·예측·실험·확인·응용", () => [...d.querySelectorAll(".stepper a")].map((a) => a.textContent.replace(/^[✓\d]/, "")).join(",") === "개념,예측,실험,확인,응용",
+      [...d.querySelectorAll(".stepper a")].map((a) => a.textContent).join(","));
+    expect("inertia: 목록에서 준비 중 아님", () => d.querySelector('a.item[data-id="inertia"]') && !d.querySelector('.item.soon[data-id="inertia"]'));
+    // 모델을 다 불러올 때까지 (최대 60초)
+    for (let i = 0; i < 600 && d.getElementById("btn-run-ext").disabled; i++) await new Promise((r) => setTimeout(r, 100));
+    expect("inertia: 표 6행", () => d.querySelectorAll("#linktbl tr.pick").length === 6, d.querySelectorAll("#linktbl tr.pick").length + "행");
+    const sol = txt(d.getElementById("sol")), ts = [...sol.matchAll(/= ([\d.]+) s/g)].map((m) => +m[1]);
+    expect("inertia: 손계산 풀이 0.357 / 0.232 s (MuJoCo 0.360 / 0.234 의 5% 안)", () => ts.length === 2 && Math.abs(ts[0] - 0.357) < 0.002 && Math.abs(ts[1] - 0.232) < 0.002, ts.join(", "));
+    const ask = (id, v) => { d.getElementById("pred-" + id).value = v; d.getElementById("btn-pred-" + id).click(); return d.getElementById("fb-pred-" + id); };
+    const ok = ask("ext", "0.360");
+    expect("inertia: 정답 예측 맞음", () => ok.classList.contains("ok"), txt(ok));
+    const no = ask("fold", "0.155");   // 모터 관성을 빼고 계산한 값
+    expect("inertia: 모터 관성 빠뜨림 안내", () => no.classList.contains("no") && txt(no).includes("I모터"), txt(no));
+    const b = (await load("../basics/")).contentDocument;
+    expect("basics: 모터 관성 용어 → 9", () => txt(b.querySelector('#t-armature a[data-ref="inertia"]')) === "9", txt(b.querySelector('#t-armature a[data-ref="inertia"]')));
   },
   async refs() {
     const d = (await load("../sim2real/")).contentDocument;
@@ -87,7 +107,7 @@ const TESTS = {
     const d = (await load("../vibration/")).contentDocument;
     expect("진행: torque 완료 원", () => d.querySelector('.item[data-id="torque"] .st.done'));
     expect("진행: sag 진행 중 원", () => d.querySelector('.item[data-id="sag"] .st.part'));
-    expect("진행: 1 / 14", () => txt(d.querySelector(".progress .cnt")) === "1 / 14", txt(d.querySelector(".progress .cnt")));
+    expect("진행: 1 / 15", () => txt(d.querySelector(".progress .cnt")) === "1 / 15", txt(d.querySelector(".progress .cnt")));
     const c = d.querySelector('article.card[id^="c"]'); c.classList.add("done");
     await new Promise((r) => setTimeout(r, 100));
     expect("진행: 카드 완료 → vibration 진행 중 저장", () => JSON.parse(localStorage.getItem("omx-lab-progress")).vibration === "part");

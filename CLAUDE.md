@@ -21,8 +21,8 @@ Isaac Sim 실습 폴더(omx_lab: lab01~10.py, usd_lab, mujoco_web)는 2026-11-22
 ## ▶ 이어서 할 일 (2026-11-21 저녁 기준, 여기부터 읽기)
 
 **지금 상태**: 피지컬AI 실험실 **https://omx-lab.pages.dev/** (Cloudflare Pages, 2026-11-22 이사). 저장소 = 공개(2026-11-23부터) `langpeudoit/omx-lab` = 로컬 `~/omx-lab/`. 옛 주소 langpeu.github.io/omx-lab/ 는 2026-11-22 블로그 저장소에서 삭제함(404, 사용자 결정).
-- 22개 중 **14개 완성**: 0 기초, 1 FK, 2 IK, 3 특이점, 4 토크, 5 페이로드, 7 미끄러짐, 8 넘어짐, 13 떨림, 14 처짐, 16 지연, 19 발산, 20 관통, 21 Sim2Real + 도구 2개
-- 준비 중 8개: 6 push(힘 방향 Jᵀ·F), 9 inertia(자세별 관성), 10 pendulum(손목 진자), 11 coupling(관절 결합), 12 centrifugal(원심력), 15 pid(적분), 17 speed-torque(토크-속도), 18 current(전류) + 도구 FK·IK 계산기
+- 22개 중 **15개 완성**: 0 기초, 1 FK, 2 IK, 3 특이점, 4 토크, 5 페이로드, 7 미끄러짐, 8 넘어짐, 9 관성(2026-12-20, 브랜치 feature/2-dynamics-inertia, PR 전), 13 떨림, 14 처짐, 16 지연, 19 발산, 20 관통, 21 Sim2Real + 도구 2개
+- 준비 중 7개: 6 push(힘 방향 Jᵀ·F), 10 pendulum(손목 진자), 11 coupling(관절 결합), 12 centrifugal(원심력), 15 pid(적분), 17 speed-torque(토크-속도), 18 current(전류) + 도구 FK·IK 계산기
 - 실험 방식: 2단계 예측값으로 ×0.9 / 그대로 / ×1.1 세 번 실행해 판정 (`OmxLab.check3`). 관통만 0.6~1.4배 9번
 - 설계 문서 `docs/2026-11-21-kinematics-dynamics-expansion-design.md` 7장에 새 상황별 예측·실험 계획이 있음
 
@@ -119,6 +119,17 @@ Isaac Sim 실습 폴더(omx_lab: lab01~10.py, usd_lab, mujoco_web)는 2026-11-22
   - contact: **관통은 경계 근처에서 결과가 뒤섞임** (0.64 관통, 0.68 버팀, 0.72 관통, 0.74 버팀, 0.76 관통, 0.78 버팀, 0.84 관통 … 공이 닿는 순간이 dt 칸 어디인지에 따라). 그래서 ×0.6~1.4 를 0.1 간격 9번 떨어뜨려 처음 뚫린 높이가 예측 ±15% 면 맞음. 깊이(0.3 m → 10.5 mm, 식 9.7)는 따로 1번, τ 20 ms 0.3 m 관통 1번
   - vibration·sag·sim2real 은 원래 예측값으로 바로 비교하는 방식이라 그대로
   - 자유 실험(슬라이더)은 모두 `<details>` 선택 항목
+
+### 동역학 9 inertia (2026-12-20, 이슈 #2)
+
+- joint1 토크 모터 일정 토크로 0→90°, 90° 지나는 순간을 보간해 잼. 나머지 관절 위치 제어로 자세 유지. 마찰·joint1 damping 끔(자유 실험에서 켬). 90° 뒤 PD 브레이크
+- 자세: 뻗음 (j2 80.2°, j3 −80.2°) / 접음 (j2 0°, j3 60°, j4 −60°, 사용자 선택 "자연스러운 모양"). 더 접으면 link3이 베이스·그리퍼가 바닥에 닿아 시간이 틀어짐
+- 학생 식 I = Σm·r² + armature 0.005 (링크 자체 관성 약 2% 는 뺌, 채점은 MuJoCo M(q) 기준 ±5%)
+- 값: M 뻗음 0.02061 (armature 24%) / 접음 0.00873 (57%). 0.5 Nm → 0.360 / 0.234 s (브라우저 0.359 / 0.233). 0.3 s 필요 토크 0.720 / 0.305 Nm (check3 ×0.9 늦음, ×1.1 시간 안). armature 빼면 접음 0.155 s(−34%)
+- 덤: 뻗음 0.5 Nm 마찰만 0.40 s, damping만 0.73 s, 둘 다 0.89 s
+- 3단계 실험(시간 ±5% 직접 비교) + 5단계 응용(필요 토크 check3) 둘 다 (사용자 요청)
+- 함께 바꾼 곳: 기초 개념(M(q)·q̈·α 행 링크, 용어 t-armature 추가), tool-estimate #acc 모터 관성 안내, lag·vibration·diverge 에 9번 링크, tools/test.html inertia 검사(50개)
+- 브라우저 검사: 이 PC(WSL)엔 Firefox 없음 → 스크래치에 playwright-core 설치, 캐시된 Chromium(~/.cache/ms-playwright/chromium-1255)으로 헤드리스 실행. favicon.ico 404 는 사이트 전체 문제(사용자 결정으로 보류)
 
 ### 기구학 단원 1~3 (omx-lab/fk, ik, singularity, 2026-11-21 구현, 브라우저 확인)
 
