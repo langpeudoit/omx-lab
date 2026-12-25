@@ -12,7 +12,7 @@
   <a href="https://omx-lab.langpeu.com/"><img src="https://img.shields.io/badge/실험실_열기-omx--lab.langpeu.com-F38020?style=for-the-badge&logo=cloudflarepages&logoColor=white" alt="사이트"></a>
   <a href="https://www.youtube.com/@langpeudoit"><img src="https://img.shields.io/badge/해설_영상-YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="YouTube"></a>
   <br>
-  <img src="https://img.shields.io/badge/공개_문제-14%2F22-2EA44F?style=flat-square" alt="공개 문제">
+  <img src="https://img.shields.io/badge/공개_문제-15%2F22-2EA44F?style=flat-square" alt="공개 문제">
   <img src="https://img.shields.io/badge/MuJoCo-3.17-0A66C2?style=flat-square" alt="MuJoCo">
   <img src="https://img.shields.io/badge/three.js-r128-000000?style=flat-square&logo=threedotjs" alt="three.js">
   <img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="라이선스">
@@ -33,7 +33,7 @@ OMX-AI 팔로워 팔(OMX-F)을 브라우저 안의 MuJoCo 로 움직이며 로�
 | **기초**<br><sub>식, 기호, 단위</sub> | 🟢 [0 · 기초 개념](https://omx-lab.langpeu.com/basics/) |
 | **기구학**<br><sub>위치와 각도</sub> | 🟢 [1 · FK: 손끝은 어디에?](https://omx-lab.langpeu.com/fk/)<br>🟢 [2 · IK: 공을 잡으려면 몇 도?](https://omx-lab.langpeu.com/ik/)<br>🟢 [3 · 손끝 속도와 특이점](https://omx-lab.langpeu.com/singularity/) |
 | **정역학**<br><sub>멈춰서 버티는 힘</sub> | 🟢 [4 · 명령을 보내도 안 움직임](https://omx-lab.langpeu.com/torque/)<br>🟢 [5 · 물체를 들면 동작 이상](https://omx-lab.langpeu.com/payload/)<br>⚪ 6 · 어느 방향으로 밀 때 제일 셀까<br>🟢 [7 · 미끄러짐](https://omx-lab.langpeu.com/slip/)<br>🟢 [8 · 넘어짐](https://omx-lab.langpeu.com/tipping/) |
-| **동역학**<br><sub>움직일 때의 관성</sub> | ⚪ 9 · 뻗은 팔은 왜 느리게 돌까<br>⚪ 10 · 힘 빠진 팔 흔들기<br>⚪ 11 · 어깨를 돌리면 팔꿈치가 끌려간다<br>⚪ 12 · 원심력은 무시해도 될까 |
+| **동역학**<br><sub>움직일 때의 관성</sub> | 🟢 [9 · 뻗은 팔은 왜 느리게 돌까](https://omx-lab.langpeu.com/inertia/)<br>⚪ 10 · 힘 빠진 팔 흔들기<br>⚪ 11 · 어깨를 돌리면 팔꿈치가 끌려간다<br>⚪ 12 · 원심력은 무시해도 될까 |
 | **제어**<br><sub>목표를 따라가게 하기</sub> | 🟢 [13 · 떨림·진동](https://omx-lab.langpeu.com/vibration/)<br>🟢 [14 · 목표까지 못 감·처짐](https://omx-lab.langpeu.com/sag/)<br>⚪ 15 · 처짐을 I항으로 없애기<br>🟢 [16 · 너무 느림·궤적 지연](https://omx-lab.langpeu.com/lag/) |
 | **액추에이터**<br><sub>모터·서보 특성</sub> | ⚪ 17 · 빠를수록 힘이 약해진다<br>⚪ 18 · 서보가 뜨거워지는 이유 |
 | **시뮬레이션**<br><sub>시뮬레이터의 한계</sub> | 🟢 [19 · 시뮬 폭발·발산](https://omx-lab.langpeu.com/diverge/)<br>🟢 [20 · 관통·튕김](https://omx-lab.langpeu.com/contact/)<br>🟢 [21 · Sim-to-Real 갭](https://omx-lab.langpeu.com/sim2real/) |
