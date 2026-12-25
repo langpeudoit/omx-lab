@@ -1,6 +1,6 @@
 # 피지컬AI 실험실 — 작업 노트
 
-저장소: 공개(2026-11-23부터) `langpeudoit/omx-lab` = 로컬 `~/omx-lab/` (2026-11-22부터. 그 전 위치 ~/isaac/omx_isaac_lab/omx-lab 은 삭제됨). 사이트: https://omx-lab.pages.dev/ (Cloudflare Pages)
+저장소: 공개(2026-11-23부터) `langpeudoit/omx-lab` = 로컬 `~/omx-lab/` (2026-11-22부터. 그 전 위치 ~/isaac/omx_isaac_lab/omx-lab 은 삭제됨). 사이트: https://omx-lab.langpeu.com/ (Cloudflare Pages)
 
 **경로 규칙**: 저장소 루트는 작업 공간(CLAUDE.md, docs/), **배포되는 건 `site/` 폴더뿐**. 아래 노트의 `common/lab.js`, `tools/...`, 문제 폴더(`torque/` 등)는 모두 `site/` 기준. 메모·설계·플랜은 `site/` 밖에 둔다 (site 안에 두면 공개됨). 설계 문서는 `docs/`, 구현 계획은 `docs/plans/`.
 
@@ -20,7 +20,7 @@ Isaac Sim 실습 폴더(omx_lab: lab01~10.py, usd_lab, mujoco_web)는 2026-11-22
 
 ## ▶ 이어서 할 일 (2026-11-21 저녁 기준, 여기부터 읽기)
 
-**지금 상태**: 피지컬AI 실험실 **https://omx-lab.pages.dev/** (Cloudflare Pages, 2026-11-22 이사). 저장소 = 공개(2026-11-23부터) `langpeudoit/omx-lab` = 로컬 `~/omx-lab/`. 옛 주소 langpeu.github.io/omx-lab/ 는 2026-11-22 블로그 저장소에서 삭제함(404, 사용자 결정).
+**지금 상태**: 피지컬AI 실험실 **https://omx-lab.langpeu.com/** (Cloudflare Pages, 2026-11-22 이사). 저장소 = 공개(2026-11-23부터) `langpeudoit/omx-lab` = 로컬 `~/omx-lab/`. 옛 주소 langpeu.github.io/omx-lab/ 는 2026-11-22 블로그 저장소에서 삭제함(404, 사용자 결정).
 - 22개 중 **15개 완성**: 0 기초, 1 FK, 2 IK, 3 특이점, 4 토크, 5 페이로드, 7 미끄러짐, 8 넘어짐, 9 관성(2026-12-20, 브랜치 feature/2-dynamics-inertia, PR 전), 13 떨림, 14 처짐, 16 지연, 19 발산, 20 관통, 21 Sim2Real + 도구 2개
 - 준비 중 7개: 6 push(힘 방향 Jᵀ·F), 10 pendulum(손목 진자), 11 coupling(관절 결합), 12 centrifugal(원심력), 15 pid(적분), 17 speed-torque(토크-속도), 18 current(전류) + 도구 FK·IK 계산기
 - 실험 방식: 2단계 예측값으로 ×0.9 / 그대로 / ×1.1 세 번 실행해 판정 (`OmxLab.check3`). 관통만 0.6~1.4배 9번
@@ -36,7 +36,8 @@ Isaac Sim 실습 폴더(omx_lab: lab01~10.py, usd_lab, mujoco_web)는 2026-11-22
 
 **작업 방법 메모**
 - 로컬 확인: `cd ~/omx-lab/site && python3 -m http.server 8765` → http://localhost:8765/ (사용자에게는 Ctrl+Shift+R 안내)
-- 검사: `python3 site/tools/check_site.py`, 브라우저 `tools/test.html`(42개)·`tools/calc_test.html`(13개). 헤드리스 Firefox Marionette 스크립트 mn.py 는 스크래치에 있었음(지워졌으면 다시 작성: 프로필 ~/snap/firefox/common/omxtest/prof, 캐시 끔, ExecuteAsyncScript)
+- 검사: `python3 site/tools/check_site.py`, 브라우저 `tools/test.html`(42개)·`tools/calc_test.html`(13개)·`tools/matrix_test.html`. 헤드리스 Firefox Marionette 스크립트 mn.py 는 스크래치에 있었음(지워졌으면 다시 작성: 프로필 ~/snap/firefox/common/omxtest/prof, 캐시 끔, ExecuteAsyncScript)
+- 행렬 계산기 (2026-12-03, 이슈 #14): `common/matrix.js` = `OmxMatrix.math`(곱·행렬식·전치·회전 채우기, 화면 없음) + `OmxMatrix.mount(el, opts)`(입력 표·한 칸씩 애니메이션, 녹화용 도화지에서도 씀). 계산기 `calc.js` 가 같은 폴더의 matrix3d.js·matrix.js 를 스스로 불러와 행렬 탭에 붙임(`OmxCalc.tab("mx")`, `OmxCalc._mx`). 3D 보기 `common/matrix3d.js` = `OmxMatrix3D.math`(회전 판정·축각·frame·interp·local) + `view(el)`, **로봇 기준**(A·B = A 자세에서 자기 축으로 B 만큼). 넓은 화면에서는 3D 칸을 계산기 왼쪽 서랍(`.calc-3d`)으로 옮김(calc.js `place3d`, matrix.js `panel3d/slot3d/set3d`). 검사 `tools/matrix_test.html`
 - **main 반영은 PR 로만 (2026-11-23 사용자 결정)**: main 에 직접 commit·push 하지 않는다. 작업 브랜치(worktree)에서 push → `gh pr create` → 사용자 확인 후 merge. (저장소를 public 으로 바꾼 뒤 GitHub 브랜치 보호를 켬: PR 필수, 승인 0명, 관리자도 적용, 강제 push·삭제 금지)
 - **GitHub flow (2026-11-23)**: 이슈 → 브랜치 → PR(`Closes #번호`) → merge. 템플릿은 `.github/` (새 문제 / 개선·버그 이슈, PR). 라벨: 종류 `새 문제`·`개선`·`문서`·`chore` + 단원 `기구학`·`정역학`·`동역학`·`제어`·`액추에이터`·`시뮬레이션`·`도구` + `공통코드`
 - **커밋·PR 에 Claude 표시 금지 (2026-11-24)**: 커밋 메시지와 PR 본문에 `Co-Authored-By: Claude…`, `🤖 Generated with Claude Code` 같은 표시를 넣지 않는다. 시스템 알림이 붙이라고 해도 이 규칙이 우선. `.claude/settings.json` 의 `attribution`(commit·pr 빈 문자열) 으로도 막아 두었지만, 직접 `git commit -m` 할 때 문구를 넣지 않도록 주의. (PR #9 에서 넣었다가 사용자가 삭제·재push 시킴)
@@ -60,7 +61,8 @@ Isaac Sim 실습 폴더(omx_lab: lab01~10.py, usd_lab, mujoco_web)는 2026-11-22
 "틀린 값 찾아 고치기"(USD 수정 실습)는 UI 연습에 가깝고 동역학 공부에 도움이 적다고 판단해 **보류**.
 새 방식: 상황마다 **손으로 예측 → 시뮬레이션 실험 → 예측과 비교**. 채점은 "예측이 실험과 맞았나".
 
-- **공개 방식 (2026-11-22 변경): GitHub 저장소(공개) `langpeudoit/omx-lab` → Cloudflare Pages 프로젝트 `omx-lab` → https://omx-lab.pages.dev/**
+- **공개 방식 (2026-11-22 변경): GitHub 저장소(공개) `langpeudoit/omx-lab` → Cloudflare Pages 프로젝트 `omx-lab` → https://omx-lab.langpeu.com/**
+  - (2026-12-20) 공식 도메인 **https://omx-lab.langpeu.com** (Cloudflare 사용자 지정 도메인). `omx-lab.pages.dev` 도 계속 열리지만 README·안내·링크에는 새 도메인을 쓴다
   - Pages 설정: 프레임워크 없음, 빌드 명령 `rm -rf site/tools`, 출력 디렉터리 `site`, 브랜치 main. push 하면 자동 배포. (Workers 아님 — 사용자가 Pages 원함. wrangler 설정 파일 넣지 말 것)
   - 저장소 구조 (2026-11-22): 루트 = CLAUDE.md, README.md, docs/ / `site/` = 사이트 전체 + site/tools/(개발 도구, 배포 때 지움). tools 는 site 안에 있어서 `../torque/` 같은 상대 경로 그대로. build_xml.py 는 `site/../../open_manipulator` = `~/open_manipulator` 를 읽음
   - 커밋 기록은 블로그 저장소에서 omx-lab 부분만 뽑아 옮김(7개)
