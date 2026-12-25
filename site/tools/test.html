@@ -71,6 +71,14 @@ const TESTS = {
     expect("inertia: 정답 예측 맞음", () => ok.classList.contains("ok"), txt(ok));
     const no = ask("fold", "0.198");   // 모터 관성을 빼고 계산한 값
     expect("inertia: 모터 관성 빠뜨림 안내", () => no.classList.contains("no") && txt(no).includes("I모터"), txt(no));
+    // 5단계: 세 번 실행한 값이 5단계 표에만 쌓이는지 (최신이 위)
+    d.getElementById("pred-tau-ext").value = "0.264"; d.getElementById("btn-chk-ext").click();
+    const chk = d.getElementById("fb-chk-ext");
+    for (let i = 0; i < 300 && chk.hidden; i++) await new Promise((r) => setTimeout(r, 100));
+    const rows5 = [...d.querySelectorAll("#log5 tr")].map((r) => [...r.cells].map((c) => txt(c)));
+    expect("inertia: 5단계 정답 맞음", () => chk.classList.contains("ok"), txt(chk));
+    expect("inertia: 5단계 기록 ×1.1·×1·×0.9", () => rows5.map((r) => r[2]).join() === "×1.1,×1,×0.9" && rows5[0][5] === "시간 안" && rows5[2][5] === "늦음", rows5.map((r) => r.join(" ")).join(" / "));
+    expect("inertia: 5단계 실행은 3단계 표에 안 섞임", () => d.querySelectorAll("#log .n").length === 0);
     const b = (await load("../basics/")).contentDocument;
     expect("basics: 모터 관성 용어 → 9", () => txt(b.querySelector('#t-armature a[data-ref="inertia"]')) === "9", txt(b.querySelector('#t-armature a[data-ref="inertia"]')));
   },

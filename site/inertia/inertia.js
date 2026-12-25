@@ -23,7 +23,7 @@
   const box = OmxLab.store("omx-lab-inertia"), state = box.get(), save = () => box.set(state);
   state.predT = state.predT || {}; state.okT = state.okT || {}; state.predTau = state.predTau || {}; state.okTau = state.okTau || {};
   const truth = { arm: 0.005, rows: [], ext: null, fold: null };
-  const logs = [];
+  const logs = [], logs5 = [];   // 3단계(시간 재기·자유 실험) / 5단계(필요한 토크)
   let lab = null, pick = -1, view = "ext", lastT = null, curM = null;
   const tOf = (I, tau) => Math.sqrt(2 * TH * I / tau);       // 45° 도는 시간
   const tauOf = (I, T) => 2 * TH * I / (T * T);               // T초에 45° 도는 토크
@@ -125,20 +125,26 @@
         plot.push(t, [45, pr, deg(q)]);
       },
       judge() { return { t90, wEnd, wLim: wLim(o.tau), state: t90 != null ? `45° 도달 ${t90.toFixed(3)} s` : "45° 도달 못 함", cls: "" }; },
-      done(r) { lastT = r.t90; logs.push({ n: logs.length + 1, ...o, ...r }); render(); resolve(r); },
+      done(r) { lastT = r.t90; const L = o.target ? logs5 : logs; L.push({ n: L.length + 1, ...o, ...r }); render(); resolve(r); },
     });
   });
 
+  const endSpeed = (r) => r.wEnd != null ? `${r.wEnd.toFixed(2)} rad/s ${pill(r.wEnd <= r.wLim, "서보 가능", "한계 넘음")}` : "—";
   function render() {
     logTable($("log"), logs, [
       { f: (r) => r.n, n: 1 }, { f: (r) => POSE[r.pose].name }, { f: (r) => r.tau.toFixed(3) + " N·m", n: 1 },
       { f: (r) => (r.fric || r.damp) ? [r.fric && "마찰", r.damp && "damping"].filter(Boolean).join("·") + " 켬" : "끔" },
       { f: (r) => r.pred ? r.pred.toFixed(3) + " s" : "—", n: 1 },
       { f: (r) => r.t90 != null ? r.t90.toFixed(3) + " s" : "—", n: 1 },
-      { f: (r) => r.wEnd != null ? `${r.wEnd.toFixed(2)} rad/s ${pill(r.wEnd <= r.wLim, "서보 가능", "한계 넘음")}` : "—", n: 1 },
-      { f: (r) => r.target ? pill(r.t90 != null && r.t90 <= r.target, "시간 안", "늦음")
-        : r.pred && r.t90 != null ? pill(Math.abs(r.t90 - r.pred) / r.t90 <= TOL, "예측 맞음", "차이 큼") : "" },
+      { f: endSpeed, n: 1 },
+      { f: (r) => r.pred && r.t90 != null ? pill(Math.abs(r.t90 - r.pred) / r.t90 <= TOL, "예측 맞음", "차이 큼") : "" },
     ]);
+    logTable($("log5"), logs5, [
+      { f: (r) => r.n, n: 1 }, { f: (r) => r.pose === "ext" ? "뻗음" : "접음" }, { f: (r) => "×" + r.factor, n: 1 },
+      { f: (r) => r.tau.toFixed(3), n: 1 }, { f: (r) => r.t90 != null ? r.t90.toFixed(3) : "—", n: 1 },
+      { f: (r) => pill(r.t90 != null && r.t90 <= r.target, "시간 안", "늦음") },
+      { f: (r) => r.wEnd != null ? r.wEnd.toFixed(2) + (r.wEnd > r.wLim ? " " + pill(false, "", "한계 넘음") : "") : "—", n: 1 },
+    ], "아직 기록이 없습니다. 예측 확인을 누르면 세 번의 결과가 여기에 쌓입니다.");
     $("p-ext").textContent = okPred("ext") ? state.predT.ext + " s" : "아직 없음";
     $("p-fold").textContent = okPred("fold") ? state.predT.fold + " s" : "아직 없음";
     if (state.okT.ext && state.okT.fold) $("c3").classList.add("done");
@@ -204,10 +210,11 @@
       if (!(v > 0)) { fb.hidden = false; fb.className = "fb no"; fb.textContent = "필요한 토크를 N·m 단위로 먼저 입력하세요."; return; }
       if (v * 1.1 > 1.5) { fb.hidden = false; fb.className = "fb no"; fb.textContent = "XL430 최대 토크 1.5 N·m를 넘습니다. 식을 다시 확인해 보세요."; return; }
       state.predTau[k] = v; save();
+      const factors = [0.9, 1, 1.1]; let i = 0;
       const r = await OmxLab.check3({
-        pred: v, lowGood: false, good: "0.35초 안에 닿습니다", bad: "늦습니다", fb,
+        pred: v, factors, lowGood: false, good: "0.35초 안에 닿습니다", bad: "늦습니다", fb,
         round: (x) => Math.round(x * 1000) / 1000, fmt: (x) => x.toFixed(3) + " N·m",
-        run: (tau) => run({ pose: k, tau, target: TGT, speed: 2 }).then((x) => x.t90 != null && x.t90 <= TGT),
+        run: (tau) => run({ pose: k, tau, factor: factors[i++], target: TGT, speed: 2 }).then((x) => x.t90 != null && x.t90 <= TGT),
         hint: "τ = 2·θ·I ÷ t² 입니다. θ = π/4, t = 0.35 s, I에는 모터 관성도 들어갑니다.",
       });
       if (r.ok) { state.okTau[k] = 1; save(); render(); fb.innerHTML += ` 계산값은 ${tauOf(truth[k].M, TGT).toFixed(3)} N·m입니다.`; }
