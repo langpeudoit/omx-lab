@@ -160,6 +160,13 @@ const TESTS = {
     await new Promise((r) => setTimeout(r, 300));                      // scroll 이벤트는 다음 화면 갱신 때 옴
     f = await load("../sag/");
     expect("목록 스크롤 위치 유지", () => want > 50 && Math.abs(f.contentDocument.querySelector(".side").scrollTop - want) <= 2, want + " → " + f.contentDocument.querySelector(".side").scrollTop);
+    for (const id of ["slip", "tipping", "lag"]) f = await load("../" + id + "/");   // 여러 번 넘겨도 조금씩 밀리지 않아야 함
+    expect("목록 스크롤: 네 번 넘겨도 그대로", () => Math.abs(f.contentDocument.querySelector(".side").scrollTop - want) <= 2, want + " → " + f.contentDocument.querySelector(".side").scrollTop);
+    f.contentDocument.querySelector(".side").scrollTop = 99999;
+    const end = f.contentDocument.querySelector(".side").scrollTop;    // 맨 아래: 글꼴 적용 전에는 목록이 짧아 못 내려가던 곳
+    await new Promise((r) => setTimeout(r, 300));
+    for (const id of ["sag", "slip"]) f = await load("../" + id + "/");
+    expect("목록 스크롤: 맨 아래도 그대로", () => Math.abs(f.contentDocument.querySelector(".side").scrollTop - end) <= 2, end + " → " + f.contentDocument.querySelector(".side").scrollTop);
     expect("사이드바 만든 뒤 body.shelled", () => f.contentDocument.body.classList.contains("shelled"));
   },
   async width() {
