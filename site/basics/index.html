@@ -31,7 +31,7 @@
       <div class="tblwrap"><table class="gloss">
         <thead><tr><th>항</th><th>이름</th><th>뜻</th><th>일상 비유</th><th>관련 상황</th></tr></thead>
         <tbody>
-          <tr><td class="sym">M(q)·<span class="d2">q</span></td><td><b>관성 항</b> (질량 행렬 × 가속도)</td><td>속도를 바꾸는 데 드는 힘. 자세에 따라 달라짐</td><td>팔을 뻗고 휘두르면 접고 휘두를 때보다 힘듦</td><td class="go"><a data-ref="inertia" href="../inertia/">{n}</a> <a data-ref="lag" href="../lag/">{n}</a> <a data-ref="payload" href="../payload/">{n}</a></td></tr>
+          <tr><td class="sym">M(q)·<span class="d2">q</span></td><td><b>관성 항</b> (질량 행렬 × 가속도)</td><td>속도를 바꾸는 데 드는 힘. 자세에 따라 달라짐</td><td>팔을 뻗고 휘두르면 접고 휘두를 때보다 힘듦</td><td class="go"><a data-ref="inertia" href="../inertia/">{n}</a> <a data-ref="coupling" href="../coupling/">{n}</a> <a data-ref="lag" href="../lag/">{n}</a> <a data-ref="payload" href="../payload/">{n}</a></td></tr>
           <tr><td class="sym">C(q, <span class="d1">q</span>)·<span class="d1">q</span></td><td><b>코리올리·원심력 항</b></td><td>빠르게 움직일 때만 생기는 덤 힘</td><td>회전목마에서 바깥으로 쏠리는 느낌</td><td class="go"><a data-ref="lag" href="../lag/">{n}</a></td></tr>
           <tr><td class="sym">g(q)</td><td><b>중력 토크</b></td><td>가만히 있어도 버텨야 하는 힘</td><td>아령을 들고 팔을 뻗은 채 버티기</td><td class="go"><a data-ref="torque" href="../torque/">{n}</a> <a data-ref="sag" href="../sag/">{n}</a> <a data-ref="payload" href="../payload/">{n}</a> <a data-ref="pendulum" href="../pendulum/">{n}</a></td></tr>
           <tr><td class="sym">τ</td><td><b>모터 토크</b></td><td>모터가 관절을 돌리는 힘. 우리가 명령하는 값</td><td>팔 근육의 힘</td><td class="go"><a data-ref="torque" href="../torque/">{n}</a> <a data-ref="lag" href="../lag/">{n}</a></td></tr>
@@ -53,7 +53,8 @@
           <tr id="s-qd"><td class="sym"><span class="d1">q</span></td><td>큐 닷 (q dot)</td><td><b>관절 속도</b></td><td>점 하나 = 시간으로 한 번 미분. q가 얼마나 빨리 변하는지</td></tr>
           <tr id="s-qdd"><td class="sym"><span class="d2">q</span></td><td>큐 더블 닷 (q double dot)</td><td><b>관절 가속도</b></td><td>점 두 개 = 두 번 미분. 속도가 얼마나 빨리 변하는지</td></tr>
           <tr id="s-of"><td class="sym">(q)</td><td>오브 큐 (of q)</td><td><b>자세에 따라 달라짐</b></td><td>괄호 안에 q가 있으면 자세마다 값이 달라짐</td></tr>
-          <tr id="s-m"><td class="sym">M(q)</td><td>엠 오브 큐 (M of q)</td><td><b>질량 행렬</b> (관성 행렬)</td><td>자세마다 달라지는 ‘움직이기 힘든 정도’</td></tr>
+          <tr id="s-m"><td class="sym">M(q)</td><td>엠 오브 큐 (M of q)</td><td><b>질량 행렬</b> (관성 행렬)</td><td>자세마다 달라지는 ‘움직이기 힘든 정도’. 관절마다 한 줄씩 있는 표(행렬)</td></tr>
+          <tr id="s-m32"><td class="sym">M32</td><td>엠 삼이</td><td><b>관절 결합 항</b> (대각선 밖 항)</td><td>M(q) 표의 3행 2열. joint2가 가속할 때 joint3에 걸리는 토크의 비율. 대각선 값(M22, M33)은 자기 관절의 관성 → <a data-ref="coupling" href="../coupling/">상황 {n}</a></td></tr>
           <tr id="s-c"><td class="sym">C(q, <span class="d1">q</span>)</td><td>씨 오브 큐, 큐 닷</td><td><b>코리올리 행렬</b></td><td>빠르게 움직일 때 생기는 덤 힘을 만드는 항</td></tr>
           <tr id="s-g"><td class="sym">g(q)</td><td>지 오브 큐 (g of q)</td><td><b>중력 토크</b> (중력 벡터)</td><td>가만히 있어도 버텨야 하는 힘. 그냥 <b>g</b>만 쓰면 중력가속도 9.81 m/s²</td></tr>
           <tr id="s-tau"><td class="sym">τ</td><td>타우 (tau)</td><td><b>모터 토크</b></td><td>모터가 관절을 돌리는 힘. <span class="warn"><a data-ref="contact" href="../contact/">상황 {n}</a>에서는 같은 글자가 ‘접촉 시간 상수’(아래 용어 사전)</span></td></tr>
@@ -121,10 +122,10 @@
           <tr id="t-cos"><td>기구학</td><td><b>코사인 법칙</b></td><td>세 변 a, b, c를 알면 c 맞은편 각 C를 구하는 식: c² = a² + b² − 2·a·b·cos C. IK에서 어깨–팔꿈치–손목 삼각형의 각을 구할 때 씀</td><td class="go"><a data-ref="ik" href="../ik/">{n}</a></td></tr>
           <tr id="t-torque"><td>힘</td><td><b>토크</b> (Torque, Nm)</td><td>돌리는 힘. 힘 × 회전축까지의 거리라서, 같은 무게도 멀리 있을수록 커짐</td><td class="go"><a data-ref="torque" href="../torque/">{n}</a> <a data-ref="lag" href="../lag/">{n}</a></td></tr>
           <tr id="t-sat"><td>힘</td><td><b>토크 포화</b> (Saturation)</td><td>모터 최대 힘에 걸려 명령보다 작은 힘만 나오는 상태</td><td class="go"><a data-ref="torque" href="../torque/">{n}</a> <a data-ref="lag" href="../lag/">{n}</a></td></tr>
-          <tr id="t-fric"><td>힘</td><td><b>관절 마찰</b> (frictionloss)</td><td>관절이 돌 때 늘 반대로 거는 작은 힘. 버틸 때는 모터를 도와줌</td><td class="go"><a data-ref="torque" href="../torque/">{n}</a> <a data-ref="pendulum" href="../pendulum/">{n}</a></td></tr>
+          <tr id="t-fric"><td>힘</td><td><b>관절 마찰</b> (frictionloss)</td><td>관절이 돌 때 늘 반대로 거는 작은 힘. 버틸 때는 모터를 도와줌</td><td class="go"><a data-ref="torque" href="../torque/">{n}</a> <a data-ref="pendulum" href="../pendulum/">{n}</a> <a data-ref="coupling" href="../coupling/">{n}</a></td></tr>
           <tr id="t-pd"><td>제어</td><td><b>PD 제어</b> · Kp, Kd</td><td>Kp는 목표에서 벗어난 만큼 당기는 스프링 세기, Kd는 흔들림을 잡는 브레이크 세기</td><td class="go"><a data-ref="vibration" href="../vibration/">{n}</a> <a data-ref="sag" href="../sag/">{n}</a></td></tr>
           <tr id="t-over"><td>제어</td><td><b>오버슈트</b> (Overshoot)</td><td>목표를 지나친 정도. 10° 명령에 13°까지 갔다면 30%</td><td class="go"><a data-ref="vibration" href="../vibration/">{n}</a></td></tr>
-          <tr id="t-gcomp"><td>제어</td><td><b>중력보상</b></td><td>모터 명령에 g(q)를 미리 더해 중력을 상쇄하는 것</td><td class="go"><a data-ref="sag" href="../sag/">{n}</a> <a data-ref="payload" href="../payload/">{n}</a></td></tr>
+          <tr id="t-gcomp"><td>제어</td><td><b>중력보상</b></td><td>모터 명령에 g(q)를 미리 더해 중력을 상쇄하는 것</td><td class="go"><a data-ref="coupling" href="../coupling/">{n}</a> <a data-ref="sag" href="../sag/">{n}</a> <a data-ref="payload" href="../payload/">{n}</a></td></tr>
           <tr id="t-ff"><td>제어</td><td><b>피드포워드</b></td><td>오차가 생기기 전에 필요한 힘을 미리 계산해 넣는 것</td><td class="go"><a data-ref="lag" href="../lag/">{n}</a></td></tr>
           <tr id="t-rnea"><td>제어</td><td><b>역동역학</b> (RNEA)</td><td>원하는 움직임에 필요한 토크를 계산하는 방법</td><td class="go"><a data-ref="lag" href="../lag/">{n}</a></td></tr>
           <tr id="t-lat"><td>제어</td><td><b>지연</b> (Latency)</td><td>센서 값이나 모터 명령이 늦게 도착하는 시간</td><td class="go"><a data-ref="vibration" href="../vibration/">{n}</a> <a data-ref="sim2real" href="../sim2real/">{n}</a></td></tr>
@@ -135,6 +136,7 @@
           <tr id="t-zmp"><td>균형</td><td><b>지지 영역 · ZMP</b></td><td>지지 영역은 바닥에 닿은 면이 만드는 영역. ZMP는 움직임까지 포함한 실제 받침점으로, 영역 밖으로 나가면 넘어짐</td><td class="go"><a data-ref="tipping" href="../tipping/">{n}</a></td></tr>
           <tr id="t-dt"><td>시뮬</td><td><b>dt · 적분기</b> (오일러, RK4)</td><td>시뮬레이터가 시간을 쪼개 계산하는 간격과 방식. dt가 크면 빠르지만 불안정. RK4는 오일러보다 정확하지만 계산이 4배</td><td class="go"><a data-ref="diverge" href="../diverge/">{n}</a> <a data-ref="contact" href="../contact/">{n}</a></td></tr>
           <tr id="t-armature"><td>모델</td><td><b>모터 관성</b> (armature)</td><td>서보 안 모터 회전자의 관성. 기어 때문에 기어비의 제곱(XL430은 258.5²배)만큼 커져 관절 관성에 더해짐. 팔 자세와 상관없이 늘 같아서, 팔을 접어도 관성이 이 값 아래로는 줄지 않음</td><td class="go"><a data-ref="inertia" href="../inertia/">{n}</a> <a data-ref="pendulum" href="../pendulum/">{n}</a></td></tr>
+          <tr id="t-couple"><td>모델</td><td><b>관절 결합</b> (Coupling)</td><td>한 관절을 가속하면 움직이지 않는 다른 관절에도 토크가 걸리는 것. 버스가 출발할 때 몸이 뒤로 쏠리는 것과 같음</td><td class="go"><a data-ref="coupling" href="../coupling/">{n}</a></td></tr>
           <tr id="t-model"><td>모델</td><td><b>URDF · MJCF</b></td><td>로봇의 모양·질량·관절을 적은 설계 파일. 시뮬레이터는 이 값을 그대로 믿음. 이 실험실은 MuJoCo용 MJCF를 씀</td><td class="go"><a data-ref="sag" href="../sag/">{n}</a> <a data-ref="tipping" href="../tipping/">{n}</a> <a data-ref="sim2real" href="../sim2real/">{n}</a></td></tr>
           <tr id="t-dr"><td>모델</td><td><b>도메인 랜덤화</b></td><td>시뮬 값을 일부러 조금씩 바꿔 학습시켜 실물과의 차이에 강하게 만드는 방법</td><td class="go"><a data-ref="sim2real" href="../sim2real/">{n}</a></td></tr>
           <tr id="t-sysid"><td>모델</td><td><b>시스템 식별</b></td><td>실험으로 실제 질량·마찰 값을 측정해 모델에 반영하는 일</td><td class="go"><a data-ref="sim2real" href="../sim2real/">{n}</a></td></tr>
