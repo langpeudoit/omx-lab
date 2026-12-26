@@ -161,7 +161,14 @@
     drawList();
     q.addEventListener("input", drawList);
     // 목록 스크롤 위치: 다른 문제로 넘어가도 그대로 (탭 하나 안에서만 기억)
-    try { const y = +sessionStorage.getItem("omx-lab-side-scroll"); if (y) side.scrollTop = y; } catch (e) { /* 무시 */ }
+    try {
+      const y = +sessionStorage.getItem("omx-lab-side-scroll");
+      if (y) {
+        side.scrollTop = y;
+        const at = side.scrollTop;   // 글꼴 적용 전에는 목록이 짧아 맨 아래 근처까지 못 내려감 → 글꼴이 온 뒤 한 번 더 (그사이 직접 움직였으면 그대로)
+        if (at < y - 1) document.fonts.ready.then(() => { if (Math.abs(side.scrollTop - at) <= 1) side.scrollTop = y; });
+      }
+    } catch (e) { /* 무시 */ }
     side.addEventListener("scroll", () => { try { sessionStorage.setItem("omx-lab-side-scroll", String(Math.round(side.scrollTop))); } catch (e) { /* 무시 */ } }, { passive: true });
     nav.addEventListener("click", (e) => {
       const b = e.target.closest(".unit > button"); if (!b) return;

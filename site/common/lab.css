@@ -267,7 +267,8 @@ tr.si td:first-child { font-weight: 700; }
 :root { --side-w: 288px; }
 .app { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); min-height: 100vh; }
 .scrim { display: none; }
-.side { position: sticky; top: 0; height: 100vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; background: var(--side); border-right: 1px solid var(--line);
+/* overflow-anchor: 글꼴이 늦게 적용될 때 브라우저가 목록 위치를 옮기지 않게 (페이지를 넘길 때마다 밀렸음) */
+.side { position: sticky; top: 0; height: 100vh; overflow-y: auto; overflow-anchor: none; scrollbar-width: thin; scrollbar-color: var(--line) transparent; background: var(--side); border-right: 1px solid var(--line);
   padding: 18px 14px 24px max(14px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 14px; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); padding: 0 6px; }
 .brand-row { display: flex; align-items: center; gap: 6px; }
