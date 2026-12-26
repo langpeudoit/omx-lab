@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>힘 빠진 팔 흔들기 | 피지컬AI 실험실</title>
+<meta name="description" content="토크를 끈 손목은 진자가 됩니다. 관성 I와 중력 토크 m·g·d로 흔들리는 주기를 손계산하고, MuJoCo로 OMX의 손을 밀어 확인합니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preload" href="../common/fonts/NanumSquareNeo-bRg.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="../common/lab.css">
+<link rel="expect" href="#shell-done" blocking="render">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>힘 빠진 팔 흔들기</h1>
+    <p>손목 모터의 토크를 끄고 손을 톡 밀면 진자처럼 흔들립니다. <b>손으로 예측 → 시뮬레이션으로 실험 → 예측과 비교</b> 순서로 한 번 왕복하는 시간을 맞혀 봅니다.</p>
+  </header>
+
+  <div class="grid">
+    <section class="simcol" aria-label="시뮬레이션">
+      <div class="viewport" id="viewport">
+        <div class="overlay" id="overlay">MuJoCo 엔진과 OMX 모델을 불러오는 중입니다… (약 17 MB)</div>
+        <span class="vlabel" id="simclock">t = 0.00 s</span>
+        <span class="runstate" id="runstate">준비</span>
+      </div>
+      <div class="gauges" id="gauge"></div>
+      <div class="plot">
+        <span class="ptitle" id="plot-title">손 각도 [°] (늘어진 자리 = 0°) — 실제와 내 예측(점선)</span>
+        <canvas id="plot" aria-label="시간 그래프"></canvas>
+        <div class="legend" id="plot-legend"></div>
+      </div>
+    </section>
+
+    <section class="steps">
+      <article class="card" id="c1">
+        <h2><span class="num">1</span>개념: 토크를 끄면 팔은 진자가 된다</h2>
+        <p class="basics-link">기호가 낯설면 → <a href="../basics/#s-inertia">0 · 기초 개념: 관성 I</a> · <a href="../basics/#t-armature">모터 관성</a> · <a href="../basics/#t-fric">관절 마찰</a></p>
+        <p class="basics-link">관성 I를 먼저 배우려면 → <a data-ref="inertia" href="../inertia/">상황 {n} · {t}</a></p>
+        <p>늘어진 손을 옆으로 θ만큼 밀면, 중력이 제자리로 되돌리는 토크를 만듭니다. 흔들림이 작으면 이 토크는 θ에 비례합니다.</p>
+        <div class="formula">되돌리는 토크 = m·g·d·sin θ ≈ m·g·d·θ</div>
+        <p>되돌리는 토크가 크면 빨리, 관성 I가 크면 천천히 흔들립니다. 한 번 왕복하는 시간이 <b>주기 T</b>입니다.</p>
+        <div class="formula">T = 2π × √(I ÷ (m·g·d)) &nbsp;&nbsp;[s]</div>
+        <ul class="note">
+          <li><b>I</b> = Σ m·r² + I모터. 매달린 부분의 관성에 손목 모터의 관성을 더합니다.</li>
+          <li><b>m·g·d</b> = g × Σ m·r. 매달린 부분을 옆으로 90° 들었을 때의 중력 토크 g(q)입니다. 여기서 r은 제곱하지 않습니다.</li>
+        </ul>
+        <p>그래서 주기 하나만 재도 <b>관성과 중력을 함께</b> 확인할 수 있습니다.</p>
+        <p><b>마찰을 끈 이상적인 실험입니다.</b> 실제 OMX는 손목 기어의 마찰이 손의 중력 토크보다 커서, 토크를 꺼도 손이 이렇게 흔들리지 않습니다.</p>
+        <p class="note">실험 조건: 위팔을 세우고 아래팔을 수평으로 둔 채 joint4(손목) 모터만 끄고, 늘어진 손을 1 rad/s로 톡 밉니다(약 9° 흔들림). 나머지 관절은 제자리를 지킵니다. 관절 마찰과 damping은 끕니다. 켜면 어떻게 되는지는 4단계와 5단계에서 봅니다.</p>
+      </article>
+
+      <article class="card" id="c2">
+        <h2><span class="num">2</span>예측: 손이 한 번 왕복하는 데 몇 초?</h2>
+        <p>joint4에 매달린 부분은 세 덩어리입니다. 표의 r은 joint4 축에서 각 부분 무게중심까지의 거리입니다.</p>
+        <div class="tblwrap"><table class="picktbl">
+          <thead><tr><th>부분</th><th class="n">m [kg]</th><th class="n">r [m]</th></tr></thead>
+          <tbody id="linktbl"><tr><td colspan="3" class="note">모델을 불러오면 MuJoCo 값으로 채워집니다.</td></tr></tbody>
+        </table></div>
+        <p class="note">표의 행을 누르면 3D 화면에 그 부분이 주황색으로 표시됩니다. ● 무게중심. 한 번 더 누르면 해제됩니다.</p>
+        <div class="given" id="given2">모델을 불러오는 중…</div>
+        <div class="row">
+          <label for="pred-T">주기 T</label>
+          <input type="number" id="pred-T" step="0.001" min="0" placeholder="0.000">
+          <span class="note">s</span>
+          <button id="btn-pred-T" disabled>확인</button>
+        </div>
+        <div class="fb" id="fb-pred-T" hidden></div>
+        <details><summary>풀이 보기</summary><div class="formula" id="sol"></div></details>
+      </article>
+
+      <article class="card" id="c3">
+        <h2><span class="num">3</span>실험: 예측한 시간에 손이 돌아와 있을까?</h2>
+        <p>손을 밀고, 내 예측보다 <b>10% 이른 때</b>, <b>예측 그대로</b>, <b>10% 늦은 때</b>에 화면을 멈춥니다. 이른 때에는 아직 왕복하지 못했고 늦은 때에는 왕복을 마쳤어야 예측이 맞습니다.</p>
+        <p class="note">왕복 = 처음 자리를 민 방향으로 다시 지나감. 멈춘 각도가 −이면 돌아오는 중, +이면 이미 지나간 것입니다. 잘 보이도록 절반 속도로 보여 줍니다.</p>
+        <div class="given">내 예측(2단계): <b id="p-T">아직 없음</b></div>
+        <div class="row"><button id="btn-chk" disabled>예측 확인 (3번 실행)</button></div>
+        <div class="fb" id="fb-chk" hidden></div>
+        <div class="tblwrap"><table>
+          <thead><tr><th class="n">#</th><th class="n">예측의</th><th class="n">멈춘 때<br>s</th><th class="n">손 각도<br>°</th><th>결과</th></tr></thead>
+          <tbody id="log3"></tbody>
+        </table></div>
+      </article>
+
+      <article class="card" id="c4">
+        <h2><span class="num">4</span>확인: 주기를 재고, 마찰을 켜 보기</h2>
+        <p>3초 동안 흔들어 실제 주기를 잽니다. 내 예측과 <b>5% 안</b>이면 맞습니다. 이어서 joint4 마찰 <span id="fric-val">0.1</span> N·m를 켜고 똑같이 밀어 보세요.</p>
+        <div class="row">
+          <button id="btn-meas" disabled>주기 재기</button>
+          <button id="btn-fric" disabled>마찰 켜고 밀기</button>
+        </div>
+        <div class="fb" id="fb-meas" hidden></div>
+        <div class="fb" id="fb-fric" hidden></div>
+        <details>
+          <summary>직접 값 넣어 보기 (선택) — 마찰·damping·모터 관성은 각각 무엇을 바꿀까?</summary>
+          <div class="row" style="margin-top:8px">
+            <label><input type="checkbox" id="cb-fric"> 마찰 켜기</label>
+            <label><input type="checkbox" id="cb-damp"> damping 켜기 (<span id="damp-val">0.05</span> N·m·s/rad)</label>
+            <label><input type="checkbox" id="cb-arm" checked> 모터 관성 넣기</label>
+          </div>
+          <div class="row"><label for="sl-w">미는 빠르기</label><input type="range" id="sl-w" min="0.5" max="3" step="0.5" value="1"><span class="val" id="v-w"></span></div>
+          <div class="row"><label for="sl-m">손끝 물체</label><input type="range" id="sl-m" min="0" max="200" step="50" value="0"><span class="val" id="v-m"></span></div>
+          <div class="row"><button id="btn-run" disabled>실행</button></div>
+          <p class="note">damping만 켜면 흔들리지 않고 천천히 돌아옵니다. 모터 관성을 빼면 주기가 절반쯤으로 줄어듭니다. 세게 밀면 크게 흔들리지만 주기는 거의 그대로입니다.</p>
+        </details>
+        <div class="tblwrap"><table>
+          <thead><tr><th class="n">#</th><th>조건</th><th class="n">민 빠르기<br>rad/s</th><th class="n">최대 각도<br>°</th><th class="n">주기<br>s</th></tr></thead>
+          <tbody id="log4"></tbody>
+        </table></div>
+        <p>마찰을 켜면 손이 왜 바로 멈출까요?</p>
+        <div class="choices" id="quiz">
+          <label><input type="radio" name="q" value="a"> 마찰이 관성을 키워서 주기가 아주 길어지기 때문에</label>
+          <label><input type="radio" name="q" value="b"> 중력이 되돌리는 토크가 마찰보다 작아서, 멈춘 손을 다시 움직이지 못하기 때문에</label>
+          <label><input type="radio" name="q" value="c"> 마찰이 손을 더 무겁게 만들기 때문에</label>
+        </div>
+        <div class="fb" id="fb-quiz" hidden></div>
+      </article>
+
+      <article class="card" id="c5">
+        <h2><span class="num">5</span>응용: 몇 도까지 들어야 손이 저절로 떨어질까?</h2>
+        <p>이번에는 joint4의 마찰과 damping을 <b>켜고</b>, 손끝(end_effector)에 100 g 물체를 답니다. 손을 θ만큼 들었다가 가만히 놓으면, 조금 들었을 때는 마찰이 붙잡아 그대로 있고 많이 들면 떨어집니다. 그 경계 각도를 구하세요.</p>
+        <div class="formula">떨어지기 시작 : m·g·d·sin θ = 마찰 토크</div>
+        <div class="given" id="given5">모델을 불러오는 중…</div>
+        <div class="row">
+          <label for="pred-A5">각도 θ</label>
+          <input type="number" id="pred-A5" step="0.1" min="0" max="80" placeholder="0.0">
+          <span class="note">° (늘어진 자리에서 든 각도)</span>
+          <button id="btn-chk5" disabled>예측 확인 (3번 실행)</button>
+        </div>
+        <p class="note">예측 ×0.9, 그대로, ×1.1 각도에서 놓아 봅니다. 1.5초 안에 0.5° 넘게 내려오면 "떨어짐"입니다. ×0.9에서 그대로 있고 ×1.1에서 떨어지면 예측이 맞습니다.</p>
+        <div class="fb" id="fb-chk5" hidden></div>
+        <p>이번에는 90°까지 들었다가 놓아 보세요. 떨어지던 손은 어디에서 멈출까요? 100 g이 없으면 어떻게 될까요?</p>
+        <div class="row">
+          <button id="btn-r90" disabled>90°에서 놓기 (100 g)</button>
+          <button id="btn-r90h" disabled>90°에서 놓기 (손만)</button>
+        </div>
+        <div class="fb" id="fb-r90" hidden></div>
+        <div class="tblwrap"><table>
+          <thead><tr><th class="n">#</th><th>조건</th><th class="n">놓은 각도<br>°</th><th class="n">끝 각도<br>°</th><th>결과</th></tr></thead>
+          <tbody id="log5"></tbody>
+        </table></div>
+        <details><summary>풀이 보기</summary><div class="formula" id="sol5"></div></details>
+      </article>
+    </section>
+  </div>
+</div>
+<footer class="foot" id="foot"></footer>
+
+<script src="../lib/three.min.js"></script>
+<script src="../lib/OrbitControls.js"></script>
+<script src="../common/lab.js"></script>
+<script src="../common/calc.js"></script>
+<script src="pendulum.js"></script>
+<span id="shell-done" hidden></span>
+</body>
+</html>
