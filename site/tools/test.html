@@ -50,7 +50,7 @@ const TESTS = {
     expect("torque: 목록 현재 항목", () => txt(d.querySelector(".item.on")).includes("명령을 보내도 안 움직임"), txt(d.querySelector(".item.on")));
     expect("torque: 준비 중 항목은 링크 아님", () => !d.querySelector('a.item[data-id="push"]') && d.querySelector('.item.soon[data-id="push"]'));
     expect("torque: {n} 남은 글자 없음", () => ![...d.querySelectorAll("[data-ref]")].some((a) => a.textContent.includes("{")));
-    expect("torque: 진행 0 / 15", () => txt(d.querySelector(".progress .cnt")) === "0 / 15", txt(d.querySelector(".progress .cnt")));
+    expect("torque: 진행 0 / 16", () => txt(d.querySelector(".progress .cnt")) === "0 / 16", txt(d.querySelector(".progress .cnt")));
     expect("torque: 로고·이름·제작자", () => d.querySelector(".brand img.logo") && txt(d.querySelector(".brand b")) === "피지컬AI 실험실" && d.querySelector('.maker[href="https://www.youtube.com/@langpeudoit"]'));
     expect("torque: 시뮬 창 그대로", () => d.querySelector(".main #viewport"));
   },
@@ -81,6 +81,47 @@ const TESTS = {
     expect("inertia: 5단계 실행은 3단계 표에 안 섞임", () => d.querySelectorAll("#log .n").length === 0);
     const b = (await load("../basics/")).contentDocument;
     expect("basics: 모터 관성 용어 → 9", () => txt(b.querySelector('#t-armature a[data-ref="inertia"]')) === "9", txt(b.querySelector('#t-armature a[data-ref="inertia"]')));
+  },
+  async pendulum() {
+    clearStore();
+    const d = (await load("../pendulum/")).contentDocument, el = (id) => d.getElementById(id);
+    const until = async (fn) => { for (let i = 0; i < 600 && !fn(); i++) await new Promise((r) => setTimeout(r, 100)); };
+    const rowsOf = (id) => [...d.querySelectorAll("#" + id + " tr")].map((r) => [...r.cells].map((c) => txt(c)));
+    expect("pendulum: 제목 번호 10", () => txt(d.querySelector(".main h1 .n")) === "10", txt(d.querySelector(".main h1 .n")));
+    expect("pendulum: 단계줄 개념·예측·실험·확인·응용", () => [...d.querySelectorAll(".stepper a")].map((a) => a.textContent.replace(/^[✓\d]/, "")).join(",") === "개념,예측,실험,확인,응용");
+    await until(() => !el("btn-chk").disabled);
+    expect("pendulum: 표 3행", () => d.querySelectorAll("#linktbl tr.pick").length === 3);
+    const t1 = +(txt(el("sol")).match(/= ([\d.]+) s/) || [])[1];
+    expect("pendulum: 손계산 풀이 1.015 s", () => Math.abs(t1 - 1.015) < 0.002, t1);
+    const ask = (v) => { el("pred-T").value = v; el("btn-pred-T").click(); return el("fb-pred-T"); };
+    const no = ask("0.488");   // 모터 관성을 빼고 계산한 값
+    expect("pendulum: 모터 관성 빠뜨림 안내", () => no.classList.contains("no") && txt(no).includes("모터 관성"), txt(no));
+    const ok = ask(t1);
+    expect("pendulum: 손계산 예측 맞음", () => ok.classList.contains("ok"), txt(ok));
+    el("btn-chk").click(); await until(() => !el("fb-chk").hidden && !el("btn-chk").disabled);
+    const r3 = rowsOf("log3");
+    expect("pendulum: 3단계 check3 맞음 + 기록", () => el("fb-chk").classList.contains("ok") && r3.map((r) => r[1] + r[4]).join() === "×1.1왕복함,×1아직,×0.9아직", r3.map((r) => r.join(" ")).join(" / ") + " · " + txt(el("fb-chk")));
+    el("btn-meas").click(); await until(() => !el("fb-meas").hidden && !el("btn-meas").disabled);
+    const T = +rowsOf("log4")[0][4];
+    expect("pendulum: 잰 주기 1.039 s", () => Math.abs(T - 1.039) < 0.004 && el("fb-meas").classList.contains("ok"), T);
+    el("btn-fric").click(); await until(() => !el("fb-fric").hidden && !el("btn-fric").disabled);
+    expect("pendulum: 마찰 켜면 흔들리지 않음", () => rowsOf("log4")[0][4] === "흔들리지 않음" && +rowsOf("log4")[0][3] < 1, rowsOf("log4")[0].join(" "));
+  },
+  async pendulum_load() {
+    const d = (await load("../pendulum/")).contentDocument, el = (id) => d.getElementById(id);
+    const until = async (fn) => { for (let i = 0; i < 600 && !fn(); i++) await new Promise((r) => setTimeout(r, 100)); };
+    await until(() => !el("btn-chk5").disabled);
+    expect("pendulum: 5단계 풀이 36.5°", () => txt(el("sol5")).endsWith("= 36.5°"), txt(el("sol5")));
+    const go = async (btn, fb) => { el(btn).click(); await until(() => !el(fb).hidden && !el(btn).disabled); };
+    el("pred-A5").value = "36.5"; await go("btn-chk5", "fb-chk5");
+    expect("pendulum: 5단계 36.5° 맞음", () => el("fb-chk5").classList.contains("ok") && d.querySelectorAll("#log5 tr").length === 3 && el("c5").classList.contains("done"), txt(el("fb-chk5")));
+    await go("btn-r90", "fb-r90");
+    const c = [...d.querySelectorAll("#log5 tr")[0].cells].map((x) => txt(x));
+    expect("pendulum: 90°에서 놓으면 약 36.9°에서 멈춤", () => Math.abs(+c[3] - 36.9) < 0.3, c.join(" "));
+    el("fb-r90").hidden = true; await go("btn-r90h", "fb-r90");
+    expect("pendulum: 손만이면 90°에서도 그대로", () => txt(el("fb-r90")).includes("그대로 있습니다"), txt(el("fb-r90")));
+    expect("pendulum: joint2·3 토크와 한계 표시", () => (txt(el("gauge")).match(/\/ 1\.5 N·m/g) || []).length === 2, txt(el("gauge")));
+    clearStore();
   },
   async refs() {
     const d = (await load("../sim2real/")).contentDocument;
@@ -115,7 +156,7 @@ const TESTS = {
     const d = (await load("../vibration/")).contentDocument;
     expect("진행: torque 완료 원", () => d.querySelector('.item[data-id="torque"] .st.done'));
     expect("진행: sag 진행 중 원", () => d.querySelector('.item[data-id="sag"] .st.part'));
-    expect("진행: 1 / 15", () => txt(d.querySelector(".progress .cnt")) === "1 / 15", txt(d.querySelector(".progress .cnt")));
+    expect("진행: 1 / 16", () => txt(d.querySelector(".progress .cnt")) === "1 / 16", txt(d.querySelector(".progress .cnt")));
     const c = d.querySelector('article.card[id^="c"]'); c.classList.add("done");
     await new Promise((r) => setTimeout(r, 100));
     expect("진행: 카드 완료 → vibration 진행 중 저장", () => JSON.parse(localStorage.getItem("omx-lab-progress")).vibration === "part");

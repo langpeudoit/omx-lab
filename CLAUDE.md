@@ -21,12 +21,12 @@ Isaac Sim 실습 폴더(omx_lab: lab01~10.py, usd_lab, mujoco_web)는 2026-11-22
 ## ▶ 이어서 할 일 (2026-11-21 저녁 기준, 여기부터 읽기)
 
 **지금 상태**: 피지컬AI 실험실 **https://omx-lab.langpeu.com/** (Cloudflare Pages, 2026-11-22 이사). 저장소 = 공개(2026-11-23부터) `langpeudoit/omx-lab` = 로컬 `~/omx-lab/`. 옛 주소 langpeu.github.io/omx-lab/ 는 2026-11-22 블로그 저장소에서 삭제함(404, 사용자 결정).
-- 22개 중 **15개 완성**: 0 기초, 1 FK, 2 IK, 3 특이점, 4 토크, 5 페이로드, 7 미끄러짐, 8 넘어짐, 9 관성(2026-12-20, 브랜치 feature/2-dynamics-inertia, PR 전), 13 떨림, 14 처짐, 16 지연, 19 발산, 20 관통, 21 Sim2Real + 도구 2개
-- 준비 중 7개: 6 push(힘 방향 Jᵀ·F), 10 pendulum(손목 진자), 11 coupling(관절 결합), 12 centrifugal(원심력), 15 pid(적분), 17 speed-torque(토크-속도), 18 current(전류) + 도구 FK·IK 계산기
+- 22개 중 **16개 완성**: 0 기초, 1 FK, 2 IK, 3 특이점, 4 토크, 5 페이로드, 7 미끄러짐, 8 넘어짐, 9 관성, 10 진자(2026-12-26), 13 떨림, 14 처짐, 16 지연, 19 발산, 20 관통, 21 Sim2Real + 도구 2개
+- 준비 중 6개: 6 push(힘 방향 Jᵀ·F), 11 coupling(관절 결합), 12 centrifugal(원심력), 15 pid(적분), 17 speed-torque(토크-속도), 18 current(전류) + 도구 FK·IK 계산기
 - 실험 방식: 2단계 예측값으로 ×0.9 / 그대로 / ×1.1 세 번 실행해 판정 (`OmxLab.check3`). 관통만 0.6~1.4배 9번
 - 설계 문서 `docs/2026-11-21-kinematics-dynamics-expansion-design.md` 7장에 새 상황별 예측·실험 계획이 있음
 
-**동역학 단원 남은 작업 (2026-11-23 정리, 이슈 등록 예정)**: 9 inertia → 10 pendulum → 11 coupling → 12 centrifugal (설계 문서 7장 순서, 11·12 는 앞 문제 해 본 뒤 뺄 수도 있음). 각 문제 = 손계산↔시뮬 확인 → 수치 보고 → 페이지(check3) → `lab.js` ready:true → check_site.py·브라우저 테스트. 이슈는 문제당 1개, 라벨 `dynamics`. GitHub 저장소 소유자는 `langpeudoit` (이슈 기능 켜짐, gh 는 langpeu 계정으로 로그인). Superpowers 플러그인(brainstorming·writing-plans 등)을 쓰더라도 이 문서의 규칙(한국어, 코드 만들기 전 확인)이 우선.
+**동역학 단원 남은 작업 (2026-11-23 정리, 이슈 등록 예정)**: (9·10 완료) 11 coupling → 12 centrifugal (설계 문서 7장 순서, 11·12 는 앞 문제 해 본 뒤 뺄 수도 있음). 각 문제 = 손계산↔시뮬 확인 → 수치 보고 → 페이지(check3) → `lab.js` ready:true → check_site.py·브라우저 테스트. 이슈는 문제당 1개, 라벨 `dynamics`. GitHub 저장소 소유자는 `langpeudoit` (이슈 기능 켜짐, gh 는 langpeu 계정으로 로그인). Superpowers 플러그인(brainstorming·writing-plans 등)을 쓰더라도 이 문서의 규칙(한국어, 코드 만들기 전 확인)이 우선.
 
 **다음 후보 (사용자에게 먼저 물어볼 것)**
 1. 남은 문제 계속: 설계 순서는 9 관성 → 10 진자 → 15 PID → 6 힘 방향 → 17 토크-속도 → 11 결합 → 12 원심력 → 18 전류. 각 문제: 브라우저 MuJoCo(tools/probe.html + 스크래치 mn.py)로 손계산 ↔ 시뮬 확인 → 수치 보고 → 페이지 → check3 방식
@@ -134,6 +134,19 @@ Isaac Sim 실습 폴더(omx_lab: lab01~10.py, usd_lab, mujoco_web)는 2026-11-22
 - 3단계 실험(시간 ±5% 직접 비교) + 5단계 응용(필요 토크 check3) 둘 다 (사용자 요청)
 - 함께 바꾼 곳: 기초 개념(M(q)·q̈·α 행 링크, 용어 t-armature 추가), tool-estimate #acc 모터 관성 안내, lag·vibration·diverge 에 9번 링크, tools/test.html inertia 검사(50개)
 - 브라우저 검사: 이 PC(WSL)엔 Firefox 없음 → 스크래치에 playwright-core 설치, 캐시된 Chromium(~/.cache/ms-playwright/chromium-1255)으로 헤드리스 실행. favicon.ico 404 는 사이트 전체 문제(사용자 결정으로 보류)
+
+### 동역학 10 pendulum (2026-12-25, 이슈 #3)
+
+- 위팔 세움(j2 0°)·아래팔 수평(j3 0°), joint4 모터만 끄고 늘어진 손(약 98.3°)을 1 rad/s 로 밂. 마찰·damping 끔이 기본
+- 학생 식: I = Σm·r² + I모터 0.001, m·g·d = g·Σm·r (r = joint4 축에서 거리, 표 한 칸). 채점 기준은 M(q)·실제 m·g·d 로 구한 T ±5%
+- **주기 check3**: 예측 ×0.9 / ×1 / ×1.1 순간에 멈춰 "처음 자리를 민 방향으로 다시 지났나". 물체 무게를 맞히는 check3 은 경계가 둔해서(시뮬 125 g, 학생 식 108 g) 안 씀
+- 값: 손만 학생 식 1.015 / 시뮬 1.039 s, I모터 빼면 0.525 s. 마찰 0.1 켬 → 0.05 s 만에 멈춤(중력 토크 최대 0.0495), damping 0.05 켬 → 흔들림 없음(임계 0.016)
+- **5단계 = 떨어지는 각도 (2026-12-26 사용자 결정, 100 g 주기 문제를 바꿈)**: 마찰·damping 켜고 손끝 100 g, θ = asin(0.1 ÷ m·g·d) = 36.5°. 시뮬 32.9° 그대로 / 40.2° 떨어짐, 90° 에서 놓으면 36.9° 에서 멈춤, 손만이면 90° 에서도 그대로
+- MuJoCo 관절 마찰은 기본 설정에서 멈춰 있어도 초당 몇 도씩 미끄러짐 → 마찰로 버티는 실험은 `dof_solimp` 앞 두 값을 0.9999 로
+- 1단계에 "마찰을 끈 이상적인 실험" 명시, 게이지에 joint2·3 토크 / 한계 1.5. 모터 관성이 근사값이라는 말은 페이지에 넣지 않음(사용자 결정)
+- 글꼴 (2026-12-26): `--font-mono` 에 "NanumSquare Neo" 추가. 전에는 식·값 상자·표 머리의 한글이 기기 기본 글꼴로 나왔음
+- 기록표는 단계마다 따로(log3·log4·log5). 새 문제도 응용 단계에 전용 기록표를 넣을 것 (9번에서 사용자 요청)
+- 함께 바꾼 곳: 기초 개념 g(q)·I·마찰·모터 관성 행 링크, README 16/22, tools/test.html(69개, `?only=이름` 으로 나눠 동시에 돌리면 빠름)
 
 ### 기구학 단원 1~3 (omx-lab/fk, ik, singularity, 2026-11-21 구현, 브라우저 확인)
 

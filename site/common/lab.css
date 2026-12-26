@@ -33,7 +33,7 @@
   --fs-lg: 1.0625rem;   /* 17px 본문 문단, 페이지 소개 */
   --fs-h2: 1.25rem;     /* 20px 카드 제목 */
   --fs-h1: 1.875rem;    /* 30px 페이지 제목 */
-  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, "NanumSquare Neo", monospace;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
