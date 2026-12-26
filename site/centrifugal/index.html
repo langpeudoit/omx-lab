@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>원심력은 무시해도 될까 | 피지컬AI 실험실</title>
+<meta name="description" content="비스듬히 든 팔로 몸통을 돌리면 원심력이 어깨를 눕힙니다. 원심 토크 ω²·Σm·x·z를 손계산해 중력 토크와 비교하고, MuJoCo로 OMX 팔을 돌려 확인합니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preload" href="../common/fonts/NanumSquareNeo-bRg.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="../common/lab.css">
+<link rel="expect" href="#shell-done" blocking="render">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>원심력은 무시해도 될까</h1>
+    <p>천천히 움직일 때는 멀쩡하던 팔이 빨리 돌리면 어깨부터 무너집니다. <b>손으로 예측 → 시뮬레이션으로 실험 → 예측과 비교</b> 순서로 원심력이 얼마나 큰지 알아봅니다.</p>
+  </header>
+
+  <div class="grid">
+    <section class="simcol" aria-label="시뮬레이션">
+      <div class="viewport" id="viewport">
+        <div class="overlay" id="overlay">MuJoCo 엔진과 OMX 모델을 불러오는 중입니다… (약 17 MB)</div>
+        <span class="vlabel" id="simclock">t = 0.00 s</span>
+        <span class="runstate" id="runstate">준비</span>
+      </div>
+      <div class="gauges" id="gauge"></div>
+      <div class="plot">
+        <span class="ptitle" id="plot-title">어깨(joint2)가 내는 토크 [N·m] — 실제와 중력만·내 예측(점선)</span>
+        <canvas id="plot" aria-label="시간 그래프"></canvas>
+        <div class="legend" id="plot-legend"></div>
+      </div>
+    </section>
+
+    <section class="steps">
+      <article class="card" id="c1">
+        <h2><span class="num">1</span>개념: 빙글 돌면 팔이 바깥으로 쏠린다</h2>
+        <p class="basics-link">기호가 낯설면 → <a href="../basics/#s-c">0 · 기초 개념: C(q, <span class="d1">q</span>)</a> · <a href="../basics/#s-omega">ω</a> · <a href="../basics/#s-g">g(q)</a></p>
+        <p class="basics-link">중력 토크를 먼저 배우려면 → <a data-ref="torque" href="../torque/">상황 {n} · {t}</a></p>
+        <p>회전목마를 타면 몸이 바깥으로 쏠립니다. 비스듬히 든 팔로 몸통(joint1)을 돌려도 같습니다. 축에서 x만큼 떨어진 무게 m은 바깥으로 m·x·ω²의 힘을 받습니다.</p>
+        <p>이 힘은 수평 방향이라, 무게가 어깨보다 z만큼 높이 있으면 어깨(joint2)를 <b>아래로 눕히는 토크</b>가 됩니다. 중력과 같은 방향입니다.</p>
+        <div class="formula">원심 토크 = ω² × Σ m·x·z &nbsp;&nbsp;[N·m]<br>중력 토크 = 9.81 × Σ m·x &nbsp;&nbsp;[N·m]</div>
+        <p>중력 토크는 멈춰 있어도 늘 있지만, 원심 토크는 <b>속도의 제곱</b>으로 커집니다. 운동방정식의 C(q, <span class="d1">q</span>)·<span class="d1">q</span> 항이 이것입니다.</p>
+        <p class="note">ω는 rad/s로 넣습니다. ω = rpm × 2π ÷ 60. joint1과 joint2의 축은 한 점에서 만나므로 x는 두 축에서 똑같이 잽니다. C 항에는 두 관절이 함께 돌 때 생기는 코리올리 토크도 있지만, 여기서는 joint1만 돌려서 나오지 않습니다.</p>
+      </article>
+
+      <article class="card" id="c2">
+        <h2><span class="num">2</span>예측: 50 rpm으로 돌면 어깨에 몇 N·m가 걸릴까?</h2>
+        <p>팔을 곧게 펴서 45° 위로 들고(joint2 25°, joint3 −70°) joint1을 50 rpm으로 돌립니다. 어깨가 버텨야 하는 두 토크를 각각 구하세요.</p>
+        <div class="tblwrap"><table class="picktbl">
+          <thead><tr><th>부분</th><th class="n">m [kg]</th><th class="n">x [m]</th><th class="n">z [m]</th></tr></thead>
+          <tbody id="linktbl"><tr><td colspan="4" class="note">모델을 불러오면 MuJoCo 값으로 채워집니다.</td></tr></tbody>
+        </table></div>
+        <p class="note">x, z는 어깨에서 무게중심까지의 수평거리와 높이입니다. 표의 행을 누르면 3D 화면에 그 부분과 거리가 표시됩니다(실선 x, 점선 z). 한 번 더 누르면 해제됩니다.</p>
+        <div class="given">50 rpm = 5.24 rad/s, g = 9.81 m/s²</div>
+        <div class="row">
+          <label for="pred-g">중력 토크</label>
+          <input type="number" id="pred-g" step="0.001" min="0" placeholder="0.000">
+          <span class="note">N·m</span>
+          <button id="btn-pred-g" disabled>확인</button>
+        </div>
+        <div class="fb" id="fb-pred-g" hidden></div>
+        <div class="row">
+          <label for="pred-c">원심 토크</label>
+          <input type="number" id="pred-c" step="0.001" min="0" placeholder="0.000">
+          <span class="note">N·m</span>
+          <button id="btn-pred-c" disabled>확인</button>
+        </div>
+        <div class="fb" id="fb-pred-c" hidden></div>
+        <details><summary>풀이 보기</summary><div class="formula" id="sol"></div></details>
+      </article>
+
+      <article class="card" id="c3">
+        <h2><span class="num">3</span>실험: 이만큼이면 돌면서 버틸까?</h2>
+        <p>두 예측을 더한 값이 어깨에 필요한 토크입니다. joint2 최대 토크를 그 값의 <b>×0.9</b>, <b>그대로</b>, <b>×1.1</b>로 제한하고 50 rpm으로 돌립니다. ×0.9에서 떨어지고 ×1.1에서 버티면 예측이 맞습니다.</p>
+        <p class="note">0.8초 뒤 어깨가 3° 넘게 내려가 있으면 "떨어짐"입니다. 3배 느리게 보여 줍니다. joint1은 실제 XL430처럼 빨라질수록 토크가 줄고 마찰도 있으며, 한 바퀴 안에서 끝나 케이블이 감기지 않습니다. 나머지 관절의 마찰은 끕니다.</p>
+        <div class="given">내 예측(2단계): <b id="p-sum">아직 없음</b></div>
+        <div class="row"><button id="btn-chk" disabled>예측 확인 (3번 실행)</button></div>
+        <div class="fb" id="fb-chk" hidden></div>
+        <div class="tblwrap"><table>
+          <thead><tr><th class="n">#</th><th class="n">예측의</th><th class="n">최대 토크<br>N·m</th><th class="n">내려간 각도<br>°</th><th>결과</th></tr></thead>
+          <tbody id="log3"></tbody>
+        </table></div>
+      </article>
+
+      <article class="card" id="c4">
+        <h2><span class="num">4</span>확인: 원심력, 무시해도 될까?</h2>
+        <p>같은 자세에서 속도만 바꿔 계산한 표입니다. 50 rpm과 10 rpm으로 돌려 어깨 토크를 직접 재 보세요. 이어서 팔을 <b>수평</b>으로 펴고 50 rpm으로 돌려 보세요.</p>
+        <div class="tblwrap"><table>
+          <thead><tr><th class="n">속도<br>rpm</th><th class="n">원심 토크<br>N·m</th><th class="n">중력 토크의</th><th></th></tr></thead>
+          <tbody id="ratiotbl"><tr><td colspan="4" class="note">모델을 불러오는 중…</td></tr></tbody>
+        </table></div>
+        <div class="row">
+          <button id="btn-m10" disabled>45° · 10 rpm</button>
+          <button id="btn-m50" disabled>45° · 50 rpm</button>
+          <button id="btn-h50" disabled>수평 · 50 rpm</button>
+        </div>
+        <div class="tblwrap"><table>
+          <thead><tr><th class="n">#</th><th>자세</th><th class="n">속도<br>rpm</th><th class="n">멈췄을 때<br>N·m</th><th class="n">돌 때<br>N·m</th><th class="n">늘어난 양<br>N·m</th></tr></thead>
+          <tbody id="log4"></tbody>
+        </table></div>
+        <div class="fb" id="fb-meas" hidden></div>
+        <p>수평으로 뻗은 팔은 더 멀리 있는데도 원심 토크가 거의 없습니다. 왜일까요?</p>
+        <div class="choices" id="quiz">
+          <label><input type="radio" name="q" value="a"> 수평으로 뻗으면 원심력이 생기지 않아서</label>
+          <label><input type="radio" name="q" value="b"> 원심력은 생기지만 어깨를 곧장 지나가서, 돌리는 토크가 되지 않아서</label>
+          <label><input type="radio" name="q" value="c"> 중력이 원심력을 상쇄해서</label>
+        </div>
+        <div class="fb" id="fb-quiz" hidden></div>
+      </article>
+
+      <article class="card" id="c5">
+        <h2><span class="num">5</span>응용: 200 g을 들고 몇 rpm까지 돌려도 될까?</h2>
+        <p>같은 45° 자세로 손끝에 200 g 물체를 듭니다. 멈춰 있으면 충분히 버팁니다. 그런데 빨리 돌리면 원심 토크가 더해져 어깨가 무너집니다. joint2가 최대 토크 1.5 N·m에 닿는 속도를 구하세요.</p>
+        <div class="formula">중력 토크 + ω² × Σ m·x·z = 1.5</div>
+        <div class="given" id="given5">모델을 불러오는 중…</div>
+        <div class="row">
+          <label for="pred-r5">속도</label>
+          <input type="number" id="pred-r5" step="0.1" min="0" max="51" placeholder="0.0">
+          <span class="note">rpm (= rad/s × 60 ÷ 2π)</span>
+          <button id="btn-chk5" disabled>예측 확인 (3번 실행)</button>
+        </div>
+        <p class="note">예측의 ×0.9에서 버티고 ×1.1에서 떨어지면 예측이 맞습니다.</p>
+        <div class="fb" id="fb-chk5" hidden></div>
+        <div class="tblwrap"><table>
+          <thead><tr><th class="n">#</th><th class="n">예측의</th><th class="n">속도<br>rpm</th><th class="n">내려간 각도<br>°</th><th>결과</th></tr></thead>
+          <tbody id="log5"></tbody>
+        </table></div>
+        <details><summary>풀이 보기</summary><div class="formula" id="sol5"></div></details>
+        <p class="note">1.5 N·m는 잠깐만 낼 수 있는 스톨 토크입니다. 실제로는 이보다 훨씬 느리게 돌리거나, 돌기 전에 팔을 접어 x를 줄입니다.</p>
+      </article>
+    </section>
+  </div>
+</div>
+<footer class="foot" id="foot"></footer>
+
+<script src="../lib/three.min.js"></script>
+<script src="../lib/OrbitControls.js"></script>
+<script src="../common/lab.js"></script>
+<script src="../common/calc.js"></script>
+<script src="centrifugal.js"></script>
+<span id="shell-done" hidden></span>
+</body>
+</html>

@@ -50,7 +50,7 @@ const TESTS = {
     expect("torque: 목록 현재 항목", () => txt(d.querySelector(".item.on")).includes("명령을 보내도 안 움직임"), txt(d.querySelector(".item.on")));
     expect("torque: 준비 중 항목은 링크 아님", () => !d.querySelector('a.item[data-id="push"]') && d.querySelector('.item.soon[data-id="push"]'));
     expect("torque: {n} 남은 글자 없음", () => ![...d.querySelectorAll("[data-ref]")].some((a) => a.textContent.includes("{")));
-    expect("torque: 진행 0 / 17", () => txt(d.querySelector(".progress .cnt")) === "0 / 17", txt(d.querySelector(".progress .cnt")));
+    expect("torque: 진행 0 / 18", () => txt(d.querySelector(".progress .cnt")) === "0 / 18", txt(d.querySelector(".progress .cnt")));
     expect("torque: 로고·이름·제작자", () => d.querySelector(".brand img.logo") && txt(d.querySelector(".brand b")) === "피지컬AI 실험실" && d.querySelector('.maker[href="https://www.youtube.com/@langpeudoit"]'));
     expect("torque: 시뮬 창 그대로", () => d.querySelector(".main #viewport"));
   },
@@ -147,12 +147,40 @@ const TESTS = {
     expect("coupling: 모든 단계 완료", () => d.querySelectorAll("article.card.done").length === 5);
     clearStore();
   },
+  async centrifugal() {
+    clearStore();
+    const d = (await load("../centrifugal/")).contentDocument, el = (id) => d.getElementById(id);
+    const until = async (fn) => { for (let i = 0; i < 600 && !fn(); i++) await new Promise((r) => setTimeout(r, 100)); };
+    const rowsOf = (id) => [...d.querySelectorAll("#" + id + " tr")].map((r) => [...r.cells].map((c) => txt(c)));
+    const go = async (btn, fb) => { el(fb).hidden = true; el(btn).click(); await until(() => !el(fb).hidden && !el(btn).disabled); return el(fb); };
+    expect("centrifugal: 제목 번호 12", () => txt(d.querySelector(".main h1 .n")) === "12", txt(d.querySelector(".main h1 .n")));
+    expect("centrifugal: 단계줄 개념·예측·실험·확인·응용", () => [...d.querySelectorAll(".stepper a")].map((a) => a.textContent.replace(/^[✓\d]/, "")).join(",") === "개념,예측,실험,확인,응용");
+    await until(() => !el("btn-chk").disabled);
+    const [g, c] = [...el("sol").querySelectorAll("b")].map((b) => parseFloat(txt(b))), r5 = parseFloat(txt(el("sol5").querySelector("b")));
+    expect("centrifugal: 손계산 0.394 / 0.211 N·m / 45.9 rpm", () => Math.abs(g - 0.394) < 0.002 && Math.abs(c - 0.211) < 0.002 && Math.abs(r5 - 45.9) < 0.3, [g, c, r5].join(", "));
+    expect("centrifugal: 표 10 rpm 2%, 50 rpm 약 54%", () => rowsOf("ratiotbl")[0][2] === "2%" && Math.abs(parseFloat(rowsOf("ratiotbl")[2][2]) - 54) <= 1, rowsOf("ratiotbl").map((r) => r.slice(0, 3).join(" ")).join(" / "));
+    const ask = (k, v) => { el("pred-" + k).value = v; el("btn-pred-" + k).click(); return el("fb-pred-" + k); };
+    const no = txt(ask("c", "19.5"));
+    expect("centrifugal: rpm 그대로 넣은 실수 안내", () => no.includes("rpm을 그대로"), no);
+    expect("centrifugal: 손계산 예측 맞음", () => ask("g", g).classList.contains("ok") && ask("c", c).classList.contains("ok"));
+    const f3 = await go("btn-chk", "fb-chk");
+    expect("centrifugal: 3단계 맞음 + 기록", () => f3.classList.contains("ok") && rowsOf("log3")[0][4] === "버팀" && rowsOf("log3")[2][4] === "떨어짐", rowsOf("log3").map((r) => r.join(" ")).join(" / "));
+    for (const b of ["btn-m10", "btn-m50", "btn-h50"]) await go(b, "fb-meas");
+    const up = rowsOf("log4").map((r) => +r[5]);
+    expect("centrifugal: 늘어난 토크 수평 0.01 / 50 rpm 0.22 / 10 rpm 0.01", () => up[0] < 0.02 && Math.abs(up[1] - 0.218) < 0.01 && up[2] < 0.02, up.join(", "));
+    const q = d.querySelector('#quiz input[value="b"]'); q.checked = true; q.dispatchEvent(new d.defaultView.Event("change", { bubbles: true }));
+    el("pred-r5").value = r5; const f5 = await go("btn-chk5", "fb-chk5");
+    expect("centrifugal: 5단계 맞음", () => f5.classList.contains("ok") && rowsOf("log5")[0][4] === "떨어짐" && rowsOf("log5")[2][4] === "버팀", rowsOf("log5").map((r) => r.join(" ")).join(" / "));
+    expect("centrifugal: 모든 단계 완료", () => d.querySelectorAll("article.card.done").length === 5);
+    clearStore();
+  },
   async refs() {
     const d = (await load("../sim2real/")).contentDocument;
     expect("sim2real: 상황 14 참조", () => txt(d.querySelector('a[data-ref="sag"]')) === "상황 14", txt(d.querySelector('a[data-ref="sag"]')));
     const b = (await load("../basics/")).contentDocument;
     expect("basics: 표 숫자 16", () => txt(b.querySelector('.go a[data-ref="lag"]')) === "16", txt(b.querySelector('.go a[data-ref="lag"]')));
     expect("basics: 제목 번호 span 없음", () => !b.querySelector(".main h1 .n"));
+    expect("basics: M(q) 표 → 11, C 표 → 12", () => txt(b.querySelector('#eq .go a[data-ref="coupling"]')) === "11" && txt(b.querySelector('#eq .go a[data-ref="centrifugal"]')) === "12");
     expect("basics: 이전 없음, 다음 = 1", () => !b.querySelector(".pager .prev") && txt(b.querySelector(".pager .next b")).startsWith("1 · "), txt(b.querySelector(".pager .next b")));
   },
   async home() {
@@ -180,7 +208,7 @@ const TESTS = {
     const d = (await load("../vibration/")).contentDocument;
     expect("진행: torque 완료 원", () => d.querySelector('.item[data-id="torque"] .st.done'));
     expect("진행: sag 진행 중 원", () => d.querySelector('.item[data-id="sag"] .st.part'));
-    expect("진행: 1 / 17", () => txt(d.querySelector(".progress .cnt")) === "1 / 17", txt(d.querySelector(".progress .cnt")));
+    expect("진행: 1 / 18", () => txt(d.querySelector(".progress .cnt")) === "1 / 18", txt(d.querySelector(".progress .cnt")));
     const c = d.querySelector('article.card[id^="c"]'); c.classList.add("done");
     await new Promise((r) => setTimeout(r, 100));
     expect("진행: 카드 완료 → vibration 진행 중 저장", () => JSON.parse(localStorage.getItem("omx-lab-progress")).vibration === "part");
